@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useAuth } from '../lib/auth'
 import { collectionPlainText, parseCollectionDoc, parseSafeCollectionUrl, type CollectionDoc, type CollectionNode, type CollectionSummaryColor } from '../lib/collection-document'
+import { normalizeCollectionMarkdown } from '../lib/collection-markdown'
 import { collectionWeekForDate, collectionWeeksInMonth, formatCollectionWeekRange, parseCollectionWeekKey, shiftCollectionMonth } from '../lib/collection-weeks'
 import { createCollection, deleteCollection, listCollectionArchive, listCollectionsForPeriod, listCollectionsForWeek, saveCollectionWeekSummary, updateCollection, type CollectionArchive } from '../lib/collections'
 import type { CollectionRow } from '../lib/supabase'
@@ -30,6 +31,7 @@ function previewNode(node: CollectionNode, key: number): ReactNode {
         case 'italic': text = <em>{text}</em>; break
         case 'underline': text = <u>{text}</u>; break
         case 'strike': text = <s>{text}</s>; break
+        case 'code': text = <code className="rounded bg-accent px-1 py-0.5 font-mono text-[0.85em] text-primary">{text}</code>; break
         case 'textStyle': text = <span style={{ color: mark.attrs.color }}>{text}</span>; break
         case 'highlight': text = <mark style={{ backgroundColor: mark.attrs.color }} className="rounded px-0.5">{text}</mark>; break
         case 'link': {
@@ -51,6 +53,7 @@ function previewNode(node: CollectionNode, key: number): ReactNode {
   }
   switch (node.type) {
     case 'paragraph': return <p key={key} style={{ textAlign: align }} className="min-h-7 whitespace-pre-wrap">{children}</p>
+    case 'codeBlock': return <pre key={key} className="my-3 overflow-x-auto rounded-lg bg-slate-900 p-4 font-mono text-sm leading-6 text-slate-100"><code>{children}</code></pre>
     case 'heading': {
       const Tag = `h${node.attrs?.level}` as 'h1' | 'h2' | 'h3'
       const size = node.attrs?.level === 1 ? 'text-2xl' : node.attrs?.level === 2 ? 'text-xl' : 'text-lg'
@@ -258,8 +261,9 @@ function CollectionsView({ user }: { user: User }) {
   }
 
   function startEdit(row: CollectionRow) {
-    const doc = parseCollectionDoc(row.content_doc)
-    if (!doc) return
+    const storedDoc = parseCollectionDoc(row.content_doc)
+    if (!storedDoc) return
+    const doc = normalizeCollectionMarkdown(storedDoc)
     setActionError('')
     setActionNotice('')
     setInvalidDraft(false)
@@ -357,7 +361,7 @@ function CollectionsView({ user }: { user: User }) {
     return <ul aria-label="收藏列表" className="flex flex-col gap-4">
       {items.map((row) => {
         const doc = parseCollectionDoc(row.content_doc)
-        return <li key={row.id}><Card className="gap-5 rounded-lg p-5 shadow-sm sm:p-6">{doc ? <Preview doc={doc} /> : <p role="status" className="text-sm text-destructive">内容格式无效，暂时无法预览或编辑。</p>}<div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><time dateTime={row.created_at} className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString('zh-CN')}</time><div className="flex gap-2">{doc && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => startEdit(row)} aria-label="编辑收藏"><Pencil />编辑</Button>}{confirmId === row.id ? <><Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmId(null)}>取消删除</Button><Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => void remove()}>确认删除</Button></> : <Button type="button" size="icon-sm" variant="ghost" disabled={pending} onClick={() => { setConfirmId(row.id); setActionError('') }} aria-label="删除收藏"><Trash2 /></Button>}</div></div></Card></li>
+        return <li key={row.id}><Card className="gap-5 rounded-lg p-5 shadow-sm sm:p-6">{doc ? <Preview doc={normalizeCollectionMarkdown(doc)} /> : <p role="status" className="text-sm text-destructive">内容格式无效，暂时无法预览或编辑。</p>}<div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><time dateTime={row.created_at} className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString('zh-CN')}</time><div className="flex gap-2">{doc && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => startEdit(row)} aria-label="编辑收藏"><Pencil />编辑</Button>}{confirmId === row.id ? <><Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmId(null)}>取消删除</Button><Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => void remove()}>确认删除</Button></> : <Button type="button" size="icon-sm" variant="ghost" disabled={pending} onClick={() => { setConfirmId(row.id); setActionError('') }} aria-label="删除收藏"><Trash2 /></Button>}</div></div></Card></li>
       })}
     </ul>
   }
@@ -436,7 +440,7 @@ function CollectionsView({ user }: { user: User }) {
             }
           }} className="fixed top-1/2 left-1/2 z-50 flex h-[85vh] w-[90vw] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7">
             <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1"><Dialog.Title className="text-xl font-semibold text-slate-900">{editing?.id ? '编辑收藏' : '记录新发现'}</Dialog.Title><Dialog.Description className="text-sm leading-relaxed text-muted-foreground">粘贴纯文本，选中词句后使用上方色板；不保留原网页格式。</Dialog.Description></div>
+              <div className="space-y-1"><Dialog.Title className="text-xl font-semibold text-slate-900">{editing?.id ? '编辑收藏' : '记录新发现'}</Dialog.Title><Dialog.Description className="text-sm leading-relaxed text-muted-foreground">粘贴 Markdown 会保留标题、列表与加粗；也可选中词句后使用上方色板。</Dialog.Description></div>
               {editing && <label className="grid gap-1 text-xs text-muted-foreground">周分类<select aria-label="周分类" value={editing.weekKey ?? ''} disabled={pending} onChange={(event) => setEditing((current) => current ? { ...current, weekKey: event.target.value || null } : current)} className="h-9 rounded-md border bg-white px-3 text-sm text-slate-900"><option value="">未分类</option>{editorWeeks.map((week) => <option key={week.key} value={week.key}>{week.key} · {formatCollectionWeekRange(week)}</option>)}</select></label>}
             </div>
             {editing && <CollectionEditor key={editing.session} initialDoc={editing.initialDoc} disabled={pending} onChange={(doc) => { setInvalidDraft(!doc); setDraft(doc ? { doc, text: collectionPlainText(doc) } : null) }} />}

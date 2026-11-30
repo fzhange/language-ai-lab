@@ -218,6 +218,31 @@ describe('weekly collections', () => {
     expect(document.querySelector('script')).toBeNull()
   })
 
+  it('renders old Markdown collections across all views and saves the same formatted document when editing', async () => {
+    const rawMarkdown = '## 例句对比\n\n- **concurrent** connections\n  单线程也可以处理并发连接。\n- **parallel** work'
+    const stored = { ...row, content_doc: { type: 'doc', content: rawMarkdown.split('\n').map((text) => ({ type: 'paragraph', ...(text ? { content: [{ type: 'text', text }] } : {}) })) } }
+    db.list.mockResolvedValue([stored])
+    db.period.mockResolvedValue([stored])
+    view()
+    const preview = await screen.findByLabelText('收藏预览')
+    expect(within(preview).getByRole('heading', { name: '例句对比', level: 2 })).toBeInTheDocument()
+    expect(preview.querySelectorAll('ul > li')).toHaveLength(2)
+    expect(preview.querySelector('strong')).toHaveTextContent('concurrent')
+    expect(preview).not.toHaveTextContent('**')
+    expect(db.update).not.toHaveBeenCalled()
+    for (const name of ['按月', '按年', '按周']) {
+      await userEvent.click(screen.getByRole('button', { name }))
+      expect(await screen.findByRole('heading', { name: '例句对比', level: 2 })).toBeInTheDocument()
+    }
+    await userEvent.click(screen.getByRole('button', { name: '编辑收藏' }))
+    await userEvent.click(screen.getByRole('button', { name: '保存收藏' }))
+    await waitFor(() => expect(db.update).toHaveBeenCalled())
+    const savedDoc = db.update.mock.lastCall![3]
+    expect(parseCollectionDoc(savedDoc)).toEqual(savedDoc)
+    expect(savedDoc.content.map((node: { type: string }) => node.type)).toEqual(['heading', 'bulletList'])
+    expect(JSON.stringify(stored.content_doc)).toContain('**concurrent**')
+  })
+
   it('renders all collection section blocks in the expanded article', async () => {
     db.list.mockResolvedValue([{ ...row, content_doc: { type: 'doc', content: [
       { type: 'paragraph', content: [{ type: 'text', text: 'Opening note' }] },

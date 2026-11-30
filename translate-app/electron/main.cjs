@@ -172,7 +172,9 @@ else {
     })
     handle('clipboard:read', () => clipboard.readText())
     handle('clipboard:write', (text) => {
-      if (typeof text !== 'string' || text.length > 100000) throw new Error('Invalid clipboard text.')
+      // A full conversation can exceed the 120,000-code-point model context limit
+      // once its source, final reply and Markdown headings are included.
+      if (typeof text !== 'string' || text.length > 1000000) throw new Error('Invalid clipboard text.')
       clipboard.writeText(text)
     })
     handle('window:hide', () => window.hide())

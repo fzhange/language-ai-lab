@@ -36,7 +36,7 @@ class NotesHttpTests(unittest.TestCase):
         self.assertEqual(response.text, '# Grammar\n\nUnderstand the meaning.')
 
     def test_rejects_hidden_non_markdown_and_external_paths(self):
-        for path in ('linked.md', '.hidden/private.md', 'grammar.txt', '..%2Foutside.md'):
+        for path in ('linked.md', '.hidden/private.md', 'AGENTS.md', 'grammar.txt', '..%2Foutside.md'):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get('/notes/' + path).status_code, 404)
 

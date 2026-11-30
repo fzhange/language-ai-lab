@@ -1,25 +1,30 @@
-/** 我的高亮页：读取 Supabase whw_highlights，按网址、标题、日期或高亮频次查看。 */
+/** 我的高亮页：读取 Supabase whw_highlights，按周期、网址、标题、日期或高亮频次查看。 */
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, ChevronDown, Highlighter, Search, X } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ChevronRight, Highlighter, Search, X } from 'lucide-react'
 
 import { MarkdownView } from '../components/MarkdownView'
+import { HighlightPeriodNavigation, type HighlightPeriodViewMode } from '../components/HighlightPeriodNavigation'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Input } from '../components/ui/input'
 import { useAuth } from '../lib/auth'
+import { collectionWeekForDate, collectionWeeksInMonth, formatCollectionWeekRange, parseCollectionWeekKey } from '../lib/collection-weeks'
+import { getPluginHighlightStyle } from '../lib/highlight-colors'
 import { supabase, type HighlightRow } from '../lib/supabase'
 
-type HighlightTab = 'url' | 'title' | 'time' | 'frequency'
+type HighlightTab = 'period' | 'url' | 'title' | 'time' | 'frequency'
 
 const TABS: { id: HighlightTab; label: string }[] = [
+  { id: 'period', label: '按周期' },
   { id: 'url', label: '按网址' },
   { id: 'title', label: '按标题' },
   { id: 'time', label: '按时间' },
   { id: 'frequency', label: '高亮频次' },
 ]
 const PAGE_SIZE = 1000
+const EMPTY_HIGHLIGHTS: HighlightRow[] = []
 
 function dayOf(value?: string): string {
   if (!value) return '未知日期'
@@ -29,12 +34,20 @@ function dayOf(value?: string): string {
     : date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
+function highlightWeekKey(value?: string): string | null {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime()) ? collectionWeekForDate(date)?.key ?? null : null
+}
+
 export function HighlightsPage() {
   const { user, supabaseReady } = useAuth()
   const [rows, setRows] = useState<HighlightRow[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<HighlightTab>('url')
+  const [activeTab, setActiveTab] = useState<HighlightTab>('period')
+  const [viewMode, setViewMode] = useState<HighlightPeriodViewMode>('week')
+  const [currentWeek] = useState(() => collectionWeekForDate(new Date()))
+  const [period, setPeriod] = useState(() => ({ year: currentWeek.year, month: currentWeek.month, weekKey: currentWeek.key as string | null }))
   const [search, setSearch] = useState('')
   const [expandedSelection, setExpandedSelection] = useState<string | null>(null)
 
@@ -72,18 +85,58 @@ export function HighlightsPage() {
     ? rows.filter((row) => row.exact.toLocaleLowerCase().includes(query))
     : rows, [rows, query])
 
+  const weeklyRows = useMemo(() => {
+    const map = new Map<string | null, HighlightRow[]>()
+    for (const row of matchingRows) {
+      const key = highlightWeekKey(row.created_at)
+      const items = map.get(key)
+      if (items) items.push(row)
+      else map.set(key, [row])
+    }
+    return map
+  }, [matchingRows])
+  const weekCounts = useMemo(() => new Map([...weeklyRows].map(([key, items]) => [key, items.length])), [weeklyRows])
+  const selectedWeek = period.weekKey ? parseCollectionWeekKey(period.weekKey) : null
+  const visibleRows = useMemo(() => {
+    if (activeTab !== 'period') return matchingRows
+    if (viewMode === 'week') return weeklyRows.get(period.weekKey) ?? EMPTY_HIGHLIGHTS
+    const prefix = viewMode === 'month' ? `${period.year}M${period.month}W` : `${period.year}M`
+    return matchingRows.filter((row) => highlightWeekKey(row.created_at)?.startsWith(prefix))
+  }, [activeTab, viewMode, weeklyRows, matchingRows, period])
+  const periodName = viewMode === 'week' ? period.weekKey ? '本周' : '未知日期中' : viewMode === 'month' ? '本月' : '本年'
+
+  function changeHighlightMonth(year: number, month: number) {
+    const weekKey = year === currentWeek.year && month === currentWeek.month ? currentWeek.key : collectionWeeksInMonth(year, month)[0]?.key ?? null
+    setPeriod({ year, month, weekKey })
+  }
+
+  function openWeek(key: string) {
+    setPeriod((current) => ({ ...current, weekKey: key }))
+    setViewMode('week')
+  }
+
+  function openMonth(month: number) {
+    changeHighlightMonth(period.year, month)
+    setViewMode('month')
+  }
+
   const grouped = useMemo(() => {
     const map = new Map<string, HighlightRow[]>()
     if (activeTab === 'frequency') return []
-    for (const row of matchingRows) {
+    for (const row of visibleRows) {
       const key = activeTab === 'url' ? row.page_url
         : activeTab === 'title' ? row.page_title.trim() || row.page_url
+          : activeTab === 'period' && viewMode === 'month' ? highlightWeekKey(row.created_at)!
+            : activeTab === 'period' && viewMode === 'year' ? highlightWeekKey(row.created_at)!.split('W')[0]
           : dayOf(row.created_at)
       if (!map.has(key)) map.set(key, [])
       map.get(key)!.push(row)
     }
-    return [...map.entries()]
-  }, [matchingRows, activeTab])
+    const groups = [...map.entries()]
+    if (activeTab === 'period' && viewMode === 'month') groups.sort(([a], [b]) => parseCollectionWeekKey(a)!.index - parseCollectionWeekKey(b)!.index)
+    if (activeTab === 'period' && viewMode === 'year') groups.sort(([a], [b]) => Number(b.split('M')[1]) - Number(a.split('M')[1]))
+    return groups
+  }, [visibleRows, activeTab, viewMode])
 
   const frequencies = useMemo(() => {
     const counts = new Map<string, { text: string; items: HighlightRow[] }>()
@@ -128,7 +181,7 @@ export function HighlightsPage() {
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Highlighter className="size-5" /></span>
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-semibold tracking-tight">我的高亮</h2>
-              <p className="text-sm text-muted-foreground">记录阅读中的每一个重要瞬间</p>
+              <p className="text-sm text-muted-foreground">按周、月、年回顾阅读中的词句与理解</p>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
               {query && <span role="status" className="text-xs text-muted-foreground">找到 {matchingRows.length} 条</span>}
@@ -141,7 +194,7 @@ export function HighlightsPage() {
             {search && <Button type="button" size="icon-sm" variant="ghost" aria-label="清空搜索" onClick={() => setSearch('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"><X className="size-4" /></Button>}
           </div>
         </div>
-        <div role="tablist" aria-label="高亮查看方式" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100/80 p-1 sm:grid-cols-4">
+        <div role="tablist" aria-label="高亮查看方式" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100/80 p-1 sm:grid-cols-5">
           {TABS.map(({ id, label }, index) => (
             <button
               key={id}
@@ -161,7 +214,7 @@ export function HighlightsPage() {
                 setActiveTab(TABS[next].id)
                 document.getElementById(`highlight-tab-${TABS[next].id}`)?.focus()
               }}
-              className={`min-h-9 rounded-lg px-3 py-2 text-center text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${activeTab === id ? 'bg-white text-primary shadow-sm ring-1 ring-primary/10' : 'text-muted-foreground hover:bg-white/70 hover:text-foreground'}`}
+              className={`min-h-9 rounded-lg px-3 py-2 text-center text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${id === 'period' ? 'col-span-2 sm:col-span-1' : ''} ${activeTab === id ? 'bg-white text-primary shadow-sm ring-1 ring-primary/10' : 'text-muted-foreground hover:bg-white/70 hover:text-foreground'}`}
             >
               {label}
             </button>
@@ -169,11 +222,27 @@ export function HighlightsPage() {
         </div>
       </section>
       <div id="highlights-panel" role="tabpanel" aria-labelledby={`highlight-tab-${activeTab}`} className="space-y-6">
+        {activeTab === 'period' && <>
+          <HighlightPeriodNavigation viewMode={viewMode} year={period.year} month={period.month} selectedWeekKey={period.weekKey} currentWeek={currentWeek} counts={weekCounts} onChangeMonth={changeHighlightMonth} onSelectWeek={(weekKey) => setPeriod((current) => ({ ...current, weekKey }))} onSelectView={setViewMode} />
+          <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/10 bg-gradient-to-r from-accent/70 via-card to-card px-5 py-5 sm:px-6">
+            <div>
+              <h3 className="text-lg font-semibold">{viewMode === 'week' ? selectedWeek?.key ?? '未知日期的高亮' : `${period.year} 年${viewMode === 'month' ? ` ${period.month} 月` : ''}`}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{viewMode === 'week' && selectedWeek ? `${formatCollectionWeekRange(selectedWeek)} · ` : ''}{visibleRows.length} 条{query ? '匹配高亮' : '高亮'}{viewMode === 'week' ? '' : viewMode === 'month' ? ' · 按周回顾' : ' · 按月回顾'}</p>
+            </div>
+            <span className="text-sm text-muted-foreground">按创建日期归档</span>
+          </header>
+        </>}
         {query && matchingRows.length === 0 ? (
           <Card className="items-center gap-2 px-5 py-12 text-center">
             <Search aria-hidden="true" className="size-6 text-muted-foreground" />
             <p className="font-medium">没有找到匹配的高亮</p>
             <p className="text-sm text-muted-foreground">试试其他词语，或清空搜索查看全部高亮。</p>
+          </Card>
+        ) : activeTab === 'period' && visibleRows.length === 0 ? (
+          <Card className="items-center gap-2 px-5 py-12 text-center">
+            <Highlighter aria-hidden="true" className="size-6 text-muted-foreground" />
+            <p className="font-medium">{query ? `${periodName}没有匹配的高亮` : viewMode === 'week' && !period.weekKey ? '没有未知日期的高亮' : `${periodName}还没有高亮`}</p>
+            <p className="text-sm text-muted-foreground">{query ? '切换周、月份或年份，查看其他匹配记录，或清空搜索。' : '切换周、月份或年份，回顾之前记录的词句与理解。'}</p>
           </Card>
         ) : activeTab === 'frequency' ? (
           <div className="space-y-4">
@@ -218,7 +287,7 @@ export function HighlightsPage() {
                               </div>
                               <p className="break-words rounded-lg bg-accent/40 px-3 py-2 leading-relaxed whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
                                 {item.prefix && <span className="text-muted-foreground">{item.prefix}</span>}
-                                <mark style={{ backgroundColor: item.color }} className="rounded px-0.5">{item.exact}</mark>
+                                <mark style={getPluginHighlightStyle(item.color)} className="rounded px-0.5">{item.exact}</mark>
                                 {item.suffix && <span className="text-muted-foreground">{item.suffix}</span>}
                               </p>
                               {item.note && <div className="border-l-2 border-primary/40 pl-3"><span className="font-semibold text-foreground">笔记：</span><MarkdownView compact>{item.note}</MarkdownView></div>}
@@ -236,8 +305,10 @@ export function HighlightsPage() {
               </ul>
             )}
           </div>
-        ) : grouped.map(([key, items]) => (
-          <Card key={key} className="gap-0 overflow-hidden py-0">
+        ) : grouped.map(([key, items]) => {
+          const groupWeek = activeTab === 'period' && viewMode === 'month' ? parseCollectionWeekKey(key) : null
+          const groupMonth = activeTab === 'period' && viewMode === 'year' ? Number(key.split('M')[1]) : null
+          return <Card key={key} className="gap-0 overflow-hidden py-0">
             <header className="flex items-center justify-between gap-3 border-b bg-secondary/40 px-5 py-4">
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-lg font-semibold">
@@ -245,18 +316,21 @@ export function HighlightsPage() {
                     <a href={key} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1.5 text-primary hover:underline">
                       <span className="truncate">{items[0].page_title || key}</span><ArrowUpRight className="size-4 shrink-0" />
                     </a>
-                  ) : key}
+                  ) : groupWeek ? `第 ${groupWeek.index} 周` : groupMonth ? `${period.year} 年 ${groupMonth} 月` : key}
                 </h3>
                 {activeTab === 'url' && <p className="truncate text-sm text-muted-foreground" title={key}>{key}</p>}
+                {groupWeek && <p className="text-sm text-muted-foreground">{formatCollectionWeekRange(groupWeek)}</p>}
               </div>
               <Badge variant="outline">{items.length} 条</Badge>
+              {groupWeek && <Button type="button" size="sm" variant="ghost" aria-label={`查看 ${groupWeek.key}`} onClick={() => openWeek(groupWeek.key)}>查看本周<ChevronRight /></Button>}
+              {groupMonth && <Button type="button" size="sm" variant="ghost" aria-label={`查看 ${period.year} 年 ${groupMonth} 月`} onClick={() => openMonth(groupMonth)}>查看本月<ChevronRight /></Button>}
             </header>
             <ul className="divide-y">
               {items.map((item) => (
                 <li key={item.id} className="space-y-3 px-5 py-5">
                   <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                     <p className="min-w-0 flex-1 break-words text-lg leading-8 text-foreground">
-                      <mark style={{ backgroundColor: item.color }} className="rounded px-0.5">
+                      <mark style={getPluginHighlightStyle(item.color)} className="rounded px-0.5">
                         {item.exact}
                       </mark>
                     </p>
@@ -281,7 +355,7 @@ export function HighlightsPage() {
               ))}
             </ul>
           </Card>
-        ))}
+        })}
       </div>
     </div>
   )

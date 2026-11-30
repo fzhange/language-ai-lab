@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
             window.testTextListener({ requestId, text }); resolve(text)
           } })
         }
-        const text = request.follow_up ? 'capture 更强调主动捕获，get 是较泛的获取。\n\nCapture the selection. 获取选中内容。' : request.target_language === 'zh' ? answer : '## 译文\nUnderstand, don\'t memorize.\n\n## 用法与区别\nunderstand 强调理解含义。'
+        const text = request.follow_up === '再举一个例子' ? 'The camera captured the moment.\n相机捕捉到了这一刻。' : request.follow_up ? 'capture 更强调主动捕获，get 是较泛的获取。\n\nCapture the selection. 获取选中内容。' : request.target_language === 'zh' ? answer : '## 译文\nUnderstand, don\'t memorize.\n\n## 用法与区别\nunderstand 强调理解含义。'
         window.testTextListener({ requestId, text })
         return text
       },
@@ -68,8 +68,13 @@ test('word and sentence input renders mentor Markdown, context and examples', as
   await expect(page.getByRole('heading', { name: '例句' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Mentor explanation' })).toContainText('capture 比 get')
   expect(await page.evaluate(() => window.testRequests[0].focus)).toBe('capture')
-  await page.getByRole('button', { name: 'Copy explanation' }).click()
-  expect(await page.evaluate(() => window.testClipboard)).toBe(answer)
+  await page.getByRole('button', { name: 'Copy conversation' }).click()
+  expect(await page.evaluate(() => window.testClipboard)).toBe([
+    '## Source\n\nCapture the selection before bringing Translate forward.',
+    '## Focus word or phrase\n\ncapture',
+    '## Translation\n\n捕获选中内容。',
+    `## Explanation\n\n${answer}`,
+  ].join('\n\n---\n\n'))
   await page.screenshot({ path: 'test-results/mentor-answer.png', fullPage: true })
 })
 
@@ -91,6 +96,11 @@ test('English input shows a separately copyable Chinese translation alongside me
   await source.fill('中文输入')
   await source.press('Enter')
   await expect(translation).not.toBeVisible()
+  await page.getByRole('button', { name: 'Copy conversation' }).click()
+  expect(await page.evaluate(() => window.testClipboard)).toBe([
+    '## Source\n\n中文输入',
+    "## Explanation\n\n## 译文\nUnderstand, don't memorize.\n\n## 用法与区别\nunderstand 强调理解含义。",
+  ].join('\n\n---\n\n'))
 })
 
 test('partial translations cannot be copied and late translation events cannot repaint a new source', async ({ page }) => {
@@ -363,6 +373,25 @@ test('follow-ups preserve original context and all completed turns without chang
   expect(requests[1]).toMatchObject({ text: 'capture', source_language: 'en', follow_up: '和 get 有什么区别？', history: [{ role: 'assistant', content: answer }] })
   expect(requests[2].history.map((message) => message.role)).toEqual(['assistant', 'user', 'assistant'])
   expect(requests[2].history[1].content).toBe('和 get 有什么区别？')
+  const followUpAnswer = 'capture 更强调主动捕获，get 是较泛的获取。\n\nCapture the selection. 获取选中内容。'
+  const exampleAnswer = 'The camera captured the moment.\n相机捕捉到了这一刻。'
+  for (const [index, reply] of [answer, followUpAnswer, exampleAnswer].entries()) {
+    const turn = page.getByRole('article', { name: `Explanation ${index + 1}`, exact: true })
+    await turn.getByRole('button', { name: `Copy explanation ${index + 1}`, exact: true }).click()
+    await expect(turn.getByRole('button', { name: `Explanation ${index + 1} copied`, exact: true })).toBeVisible()
+    expect(await page.evaluate(() => window.testClipboard)).toBe(reply)
+  }
+  await question.fill('unsent draft')
+  await page.getByRole('button', { name: 'Copy conversation' }).click()
+  expect(await page.evaluate(() => window.testClipboard)).toBe([
+    '## Source\n\ncapture',
+    '## Translation\n\n捕获选中内容。',
+    `## Explanation\n\n${answer}`,
+    '## Follow-up question\n\n和 get 有什么区别？',
+    `## Explanation\n\n${followUpAnswer}`,
+    '## Follow-up question\n\n再举一个例子',
+    `## Explanation\n\n${exampleAnswer}`,
+  ].join('\n\n---\n\n'))
   await page.screenshot({ path: 'test-results/mentor-follow-up.png', fullPage: true })
 })
 
@@ -393,12 +422,33 @@ test('failed and cancelled follow-ups preserve valid context for retry', async (
   await question.press('Enter')
   await expect(page.getByRole('alert')).toContainText('Follow-up service unavailable')
   await expect(question).toHaveValue('fail')
+  await page.getByRole('button', { name: 'Copy conversation' }).click()
+  expect(await page.evaluate(() => window.testClipboard)).toBe([
+    '## Source\n\ncapture',
+    '## Translation\n\n捕获选中内容。',
+    `## Explanation\n\n${answer}`,
+    '## Follow-up question\n\nfail',
+  ].join('\n\n---\n\n'))
   await question.fill('slow')
   await question.press('Enter')
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy conversation' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Copy explanation 2', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Copy explanation 1', exact: true }).click()
+  expect(await page.evaluate(() => window.testClipboard)).toBe(answer)
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(question).toHaveValue('slow')
   await page.evaluate(() => window.resolveTranslation('stale answer'))
+  await page.getByRole('button', { name: 'Copy explanation 2', exact: true }).click()
+  expect(await page.evaluate(() => window.testClipboard)).toBe('## 译文\n正在解释')
+  await page.getByRole('button', { name: 'Copy conversation' }).click()
+  expect(await page.evaluate(() => window.testClipboard)).toBe([
+    '## Source\n\ncapture',
+    '## Translation\n\n捕获选中内容。',
+    `## Explanation\n\n${answer}`,
+    '## Follow-up question\n\nslow',
+    '## Partial explanation\n\n## 译文\n正在解释',
+  ].join('\n\n---\n\n'))
   await question.fill('请再解释一下')
   await question.press('Enter')
   await expect(page.getByRole('region', { name: 'Mentor explanation' })).not.toContainText('stale answer')
@@ -412,6 +462,7 @@ test('editing source, focus or capturing new selection starts a fresh memory-onl
   await page.getByRole('textbox', { name: 'Follow-up question' }).fill('draft')
   await source.fill('digest')
   await expect(page.getByRole('textbox', { name: 'Follow-up question' })).not.toBeVisible()
+  await expect(page.getByRole('article', { name: /^Explanation \d+$/ })).toHaveCount(0)
   await source.press('Enter')
   expect(await page.evaluate(() => window.testRequests.at(-1).history)).toBeUndefined()
   await page.getByLabel('Focus word or phrase').fill('digest')
@@ -423,6 +474,43 @@ test('editing source, focus or capturing new selection starts a fresh memory-onl
   await page.reload()
   await expect(source).toHaveValue('')
   await expect(page.getByRole('textbox', { name: 'Follow-up question' })).not.toBeVisible()
+})
+
+test('turn copy buttons are distinct, stay at the top-right, and report clipboard errors', async ({ page }) => {
+  await page.evaluate(() => {
+    window.desktop.translate = async (request) => request.follow_up
+      ? '## 核心联想\n\n原本分散的东西凝合成一个实在的整体。\n\n**concrete evidence**：具体的证据。'
+      : '## 词义\n\n**concrete**：混凝土（名词）；具体的、实在的（形容词）。\n\n与 **abstract**（抽象的）相对。'
+  })
+  await page.getByRole('textbox', { name: 'Text to translate' }).fill('concrete')
+  await page.getByRole('button', { name: 'Explain', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Follow-up question' }).fill('为什么混凝土和具体的有关联？')
+  await page.getByRole('button', { name: 'Send follow-up' }).click()
+  const copyAll = page.getByRole('button', { name: 'Copy conversation', exact: true })
+  const allColor = await copyAll.evaluate((button) => getComputedStyle(button).color)
+  for (const [width, height] of [[1060, 900], [620, 540], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    for (const number of [1, 2]) {
+      const turn = page.getByRole('article', { name: `Explanation ${number}`, exact: true })
+      const button = turn.getByRole('button', { name: `Copy explanation ${number}`, exact: true })
+      await expect(button).toBeEnabled()
+      const layout = await button.evaluate((button) => {
+        const rect = button.getBoundingClientRect()
+        const turn = button.closest('article').getBoundingClientRect()
+        return { right: turn.right - rect.right, top: rect.top - turn.top, color: getComputedStyle(button).color }
+      })
+      expect(layout.right).toBeLessThanOrEqual(1)
+      expect(layout.top).toBeLessThanOrEqual(1)
+      expect(layout.color).not.toBe(allColor)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.screenshot({ path: `test-results/turn-copy-${width}.png`, fullPage: true })
+  }
+  await page.evaluate(() => { window.desktop.writeClipboard = async () => { throw new Error('Clipboard unavailable.') } })
+  await page.getByRole('button', { name: 'Copy explanation 2', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Clipboard unavailable.')
+  await expect(page.getByRole('button', { name: 'Copy explanation 2', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Explanation 2 copied', exact: true })).toHaveCount(0)
 })
 
 test('blue mentor layouts fit desktop and narrow screens with a long answer', async ({ page }) => {

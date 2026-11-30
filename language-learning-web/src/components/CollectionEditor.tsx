@@ -73,7 +73,7 @@ export function CollectionEditor({ initialDoc, onChange, disabled = false }: { i
             setMarkdownText(text)
             emit(parseCollectionDoc(markdownToCollectionDoc(text)))
           }}
-          placeholder={'支持标准 Markdown：# 标题、**加粗**、_斜体_、~~删除线~~、[链接](https://...)、- 列表、> 引用、---'}
+          placeholder={'支持 Markdown：# 标题、**加粗**、_斜体_、~~删除线~~、`代码`、[链接](https://...)、- 列表、> 引用、---'}
           className="min-h-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-5 py-4 font-mono text-sm leading-relaxed text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-60"
         />
       )}

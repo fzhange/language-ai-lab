@@ -10,6 +10,8 @@ import { BulletList, OrderedList, ListItem, ListKeymap } from '@tiptap/extension
 import Bold from '@tiptap/extension-bold'
 import Italic from '@tiptap/extension-italic'
 import Strike from '@tiptap/extension-strike'
+import Code from '@tiptap/extension-code'
+import CodeBlock from '@tiptap/extension-code-block'
 import Underline from '@tiptap/extension-underline'
 import Link from '@tiptap/extension-link'
 import TextAlign from '@tiptap/extension-text-align'
@@ -18,7 +20,8 @@ import { PaletteHighlight } from './palette-highlight'
 import { CollectionHorizontalRule, CollectionSectionDivider, CollectionSummaryBlock } from './collection-blocks'
 import { UndoRedo } from '@tiptap/extensions'
 import { AlignCenter, AlignLeft, AlignRight, Bold as BoldIcon, Check, Eraser, Italic as ItalicIcon, Link2, List, ListOrdered, Minus, PanelTop, Quote, Redo2, Strikethrough, TextCursorInput, Underline as UnderlineIcon, Undo2 } from 'lucide-react'
-import { COLLECTION_SUMMARY_COLORS, parseSafeCollectionUrl, type CollectionSummaryColor } from '../../lib/collection-document'
+import { COLLECTION_SUMMARY_COLORS, parseCollectionDoc, parseSafeCollectionUrl, type CollectionSummaryColor } from '../../lib/collection-document'
+import { normalizeCollectionMarkdown } from '../../lib/collection-markdown'
 
 type ColorOption = { name: string; color: string }
 
@@ -34,7 +37,7 @@ interface SimpleEditorProps {
 
 const extensions = [
   Document, Paragraph, Text, Heading.configure({ levels: [1, 2, 3] }), Blockquote,
-  BulletList, OrderedList, ListItem, ListKeymap, Bold, Italic, Strike, Underline,
+  BulletList, OrderedList, ListItem, ListKeymap, Bold, Italic, Strike, Underline, Code.extend({ excludes: '' }), CodeBlock,
   Link.configure({ autolink: false, linkOnPaste: false, openOnClick: false,
     HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer', class: null },
     isAllowedUri: (value) => parseSafeCollectionUrl(value) !== null }),
@@ -70,10 +73,18 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
       handlePaste: (_view, event) => {
         const text = event.clipboardData?.getData('text/plain') ?? ''
         if (text && editor?.isEditable) {
+          if (editor.isActive('codeBlock')) {
+            editor.chain().focus().insertContentAt({ from: editor.state.selection.from, to: editor.state.selection.to }, { type: 'text', text: text.replace(/\r\n|\r/g, '\n') }).run()
+            return true
+          }
           const lines = text.split(/\r\n|\r|\n/)
           // 连续多个空行只保留一个空段落的间距，避免粘贴内容出现异常大的空白（常见于从聊天/网页复制的文本）。
           const collapsedLines = lines.filter((line, index) => line !== '' || lines[index - 1] !== '')
-          const content = collapsedLines.length === 1 ? { type: 'text', text: collapsedLines[0] } : collapsedLines.map((line) => ({ type: 'paragraph', ...(line ? { content: [{ type: 'text', text: line }] } : {}) }))
+          const paragraphs = collapsedLines.map((line) => ({ type: 'paragraph' as const, ...(line ? { content: [{ type: 'text' as const, text: line }] } : {}) }))
+          const plain = parseCollectionDoc({ type: 'doc', content: paragraphs })
+          const formatted = plain ? normalizeCollectionMarkdown(plain) : null
+          const content = formatted && formatted !== plain ? formatted.content
+            : collapsedLines.length === 1 ? { type: 'text', text: collapsedLines[0] } : paragraphs
           editor.chain().focus().insertContentAt({ from: editor.state.selection.from, to: editor.state.selection.to }, content).run()
         }
         return true
@@ -284,7 +295,7 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
       </form>}
       <div className="relative flex min-h-0 flex-1 flex-col bg-white">
         {state?.empty && <span className="pointer-events-none absolute left-5 top-4 text-lg leading-8 text-slate-400">{placeholder}</span>}
-        <EditorContent editor={editor} className="min-h-0 flex-1 overflow-y-auto text-lg leading-8 text-slate-800 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/50 [&_blockquote]:pl-4 [&_blockquote]:text-slate-600 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_hr[data-collection-divider]]:my-6 [&_hr[data-collection-divider]]:border-0 [&_hr[data-collection-divider]]:border-t [&_hr[data-collection-divider]]:border-slate-300 [&_div[data-collection-section]]:my-6 [&_div[data-collection-section]]:flex [&_div[data-collection-section]]:items-center [&_div[data-collection-section]]:gap-3 [&_div[data-collection-section]]:text-sm [&_div[data-collection-section]]:font-semibold [&_div[data-collection-section]]:text-primary [&_div[data-collection-section]]:after:h-px [&_div[data-collection-section]]:after:flex-1 [&_div[data-collection-section]]:after:bg-slate-300 [&_aside[data-collection-summary]]:my-5 [&_aside[data-collection-summary]]:border-l-4 [&_aside[data-collection-summary]]:px-4 [&_aside[data-collection-summary]]:py-3 [&_aside[data-color=blue]]:border-blue-500 [&_aside[data-color=blue]]:bg-blue-50 [&_aside[data-color=green]]:border-emerald-500 [&_aside[data-color=green]]:bg-emerald-50 [&_aside[data-color=yellow]]:border-amber-500 [&_aside[data-color=yellow]]:bg-amber-50 [&_aside[data-color=rose]]:border-rose-500 [&_aside[data-color=rose]]:bg-rose-50" />
+        <EditorContent editor={editor} className="min-h-0 flex-1 overflow-y-auto text-lg leading-8 text-slate-800 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/50 [&_blockquote]:pl-4 [&_blockquote]:text-slate-600 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-accent [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-primary [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:leading-6 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit [&_pre_code]:text-slate-100 [&_hr[data-collection-divider]]:my-6 [&_hr[data-collection-divider]]:border-0 [&_hr[data-collection-divider]]:border-t [&_hr[data-collection-divider]]:border-slate-300 [&_div[data-collection-section]]:my-6 [&_div[data-collection-section]]:flex [&_div[data-collection-section]]:items-center [&_div[data-collection-section]]:gap-3 [&_div[data-collection-section]]:text-sm [&_div[data-collection-section]]:font-semibold [&_div[data-collection-section]]:text-primary [&_div[data-collection-section]]:after:h-px [&_div[data-collection-section]]:after:flex-1 [&_div[data-collection-section]]:after:bg-slate-300 [&_aside[data-collection-summary]]:my-5 [&_aside[data-collection-summary]]:border-l-4 [&_aside[data-collection-summary]]:px-4 [&_aside[data-collection-summary]]:py-3 [&_aside[data-color=blue]]:border-blue-500 [&_aside[data-color=blue]]:bg-blue-50 [&_aside[data-color=green]]:border-emerald-500 [&_aside[data-color=green]]:bg-emerald-50 [&_aside[data-color=yellow]]:border-amber-500 [&_aside[data-color=yellow]]:bg-amber-50 [&_aside[data-color=rose]]:border-rose-500 [&_aside[data-color=rose]]:bg-rose-50" />
       </div>
     </div>
   )

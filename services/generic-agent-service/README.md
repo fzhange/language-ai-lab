@@ -115,3 +115,12 @@ Notes:
 ## Knowledge base HTTP API
 
 The Web notes reader uses `GET /notes` and `GET /notes/{path}`. The default library is the workspace directory `docs/nature-of-language-knowledge-base`; set `NOL_ROOT` to override it when deploying. Only Markdown files inside that directory are available.
+# English mentor and interactive teaching
+
+The `english-mentor` graph serves the Web client's `/mentor` page. It answers
+language questions, reads local language notes, and calls `show_comparison` on
+the separate MCP teaching service when contextual examples and exercises help.
+Run the teaching service on port 3001 before using this graph; its discovery is
+lazy, so the service being offline does not stop existing graphs from starting.
+See [the MCP teaching service guide](../mcp-app-service/README.md) for setup and
+the MCP Apps host/view contract.

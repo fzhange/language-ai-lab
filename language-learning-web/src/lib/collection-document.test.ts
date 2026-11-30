@@ -7,7 +7,7 @@ import Text from '@tiptap/extension-text'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import Link from '@tiptap/extension-link'
-import { collectionPlainText, parseCollectionDoc, parseSafeCollectionUrl } from './collection-document'
+import { collectionPlainText, parseCollectionDoc, parseSafeCollectionUrl, type CollectionDoc, type CollectionNode } from './collection-document'
 
 const valid = { type: 'doc', content: [
   { type: 'paragraph', content: [
@@ -17,7 +17,35 @@ const valid = { type: 'doc', content: [
   { type: 'paragraph', content: [{ type: 'text', text: '<script>alert(1)</script>' }] },
 ] }
 
+function nestedList(levels: number, kind: 'bulletList' | 'orderedList' | 'mixed'): CollectionDoc {
+  let list: CollectionNode | undefined
+  for (let level = levels; level >= 1; level--) {
+    list = { type: kind === 'mixed' ? (level % 2 ? 'bulletList' : 'orderedList') : kind, content: [
+      { type: 'listItem', content: [
+        { type: 'paragraph', content: [{ type: 'text', text: `Level ${level}` }] },
+        ...(list ? [list] : []),
+      ] },
+    ] }
+  }
+  return { type: 'doc', content: [list!] }
+}
+
 describe('collection document', () => {
+  it('accepts code as text and rejects active attributes or formatting inside a code block', () => {
+    const doc: CollectionDoc = { type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'concurrent', marks: [{ type: 'code' }] }] },
+      { type: 'codeBlock', attrs: { language: 'js' }, content: [{ type: 'text', text: '<script>literal()</script>' }] },
+    ] }
+    expect(parseCollectionDoc(doc)).toEqual(doc)
+    expect(collectionPlainText(doc)).toBe('concurrent\n<script>literal()</script>')
+    for (const node of [
+      { type: 'codeBlock', attrs: { language: 'js', onclick: 'bad()' } },
+      { type: 'codeBlock', attrs: { language: 'x'.repeat(65) } },
+      { type: 'codeBlock', content: [{ type: 'text', text: 'code', marks: [{ type: 'bold' }] }] },
+      { type: 'codeBlock', content: [{ type: 'image', attrs: { src: 'https://example.org' } }] },
+    ]) expect(parseCollectionDoc({ type: 'doc', content: [node] })).toBeNull()
+  })
+
   it('extracts the original text and line breaks from colored paragraphs', () => {
     const doc = parseCollectionDoc(valid)
     expect(doc).not.toBeNull()
@@ -148,6 +176,27 @@ describe('collection document', () => {
     expect(collectionPlainText(parseCollectionDoc(rich)!)).toBe('Outer\nInner')
   })
 
+  it.each(['bulletList', 'orderedList', 'mixed'] as const)('preserves %s nesting through fifteen list levels', (kind) => {
+    for (const levels of [4, 8, 15]) {
+      const rich = nestedList(levels, kind)
+      const doc = parseCollectionDoc(rich)
+      expect(doc).toEqual(rich)
+      expect(collectionPlainText(doc!)).toBe(Array.from({ length: levels }, (_, index) => `Level ${index + 1}`).join('\n'))
+      expect(parseCollectionDoc(JSON.parse(JSON.stringify(doc)))).toEqual(rich)
+    }
+    expect(parseCollectionDoc(nestedList(16, kind))).toBeNull()
+  })
+
+  it('bounds total node depth even when lists are combined with quotes', () => {
+    const list = nestedList(15, 'mixed').content[0]
+    const quoted: CollectionNode = { type: 'blockquote', content: [list] }
+    expect(parseCollectionDoc({ type: 'doc', content: [quoted] })).toBeNull()
+    let nested: CollectionNode = { type: 'paragraph', content: [{ type: 'text', text: 'Deep quote' }] }
+    for (let level = 0; level < 30; level++) nested = { type: 'blockquote', content: [nested] }
+    expect(parseCollectionDoc({ type: 'doc', content: [nested] })).not.toBeNull()
+    expect(parseCollectionDoc({ type: 'doc', content: [{ type: 'blockquote', content: [nested] }] })).toBeNull()
+  })
+
   it('accepts only absolute http(s) link URLs', () => {
     expect(parseSafeCollectionUrl('https://example.org/a?q=1')).toBe('https://example.org/a?q=1')
     expect(parseSafeCollectionUrl('http://example.org')).toBe('http://example.org/')
@@ -168,9 +217,6 @@ describe('collection document', () => {
       { type: 'paragraph', content: [{ type: 'text', text: 'bad', marks: [{ type: 'link', attrs: { href: 'https://example.org', onclick: 'evil' } }] }] },
       paragraph('x'.repeat(100_001)),
     ]) expect(parseCollectionDoc({ type: 'doc', content: [node] })).toBeNull()
-    let nested: unknown = paragraph('deep')
-    for (let i = 0; i < 20; i++) nested = { type: 'blockquote', content: [nested] }
-    expect(parseCollectionDoc({ type: 'doc', content: [nested] })).toBeNull()
     const emptyRich = parseCollectionDoc({ type: 'doc', content: [{ type: 'heading', attrs: { level: 1 } }, { type: 'blockquote', content: [paragraph(' ')] }] })
     expect(emptyRich && collectionPlainText(emptyRich).trim()).toBe('')
   })

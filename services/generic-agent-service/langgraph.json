@@ -6,7 +6,8 @@
     "highlight-quiz": "./assistants/highlight_buddy/study.py:make_quiz_graph",
     "highlight-report": "./assistants/highlight_buddy/study.py:make_report_graph",
     "translator": "./assistants/translator/agent.py:make_translation_graph",
-    "translation-mentor": "./assistants/translator/mentor.py:make_translation_mentor_graph"
+    "translation-mentor": "./assistants/translator/mentor.py:make_translation_mentor_graph",
+    "english-mentor": "./assistants/english_mentor/agent.py:make_english_mentor"
   },
   "http": {
     "app": "./http_api/app.py:app"

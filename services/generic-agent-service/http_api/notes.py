@@ -4,7 +4,7 @@
 - GET /notes/{path} -> text/markdown 原文（path 为清单返回的相对路径）
 
 只读、仅限 .md、路径必须落在笔记库根目录内（防目录穿越）。
-NOL_ROOT 可覆盖默认的 docs/nature-of-language-knowledge-base 路径。
+NOL_ROOT 可覆盖默认的 nature-of-language-knowledge-base 路径。
 """
 
 import os
@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
 
 router = APIRouter(tags=["notes"])
-_DEFAULT_ROOT = Path(__file__).resolve().parents[3] / "docs" / "nature-of-language-knowledge-base"
+_DEFAULT_ROOT = Path(__file__).resolve().parents[3] / "nature-of-language-knowledge-base"
 
 
 def _root() -> Path:
@@ -58,6 +58,7 @@ def read_note(path: str) -> PlainTextResponse:
     if (
         not candidate.is_relative_to(root)
         or candidate.suffix != ".md"
+        or candidate.name == "AGENTS.md"
         or any(part.startswith(".") for part in candidate.relative_to(root).parts)
         or not candidate.is_file()
     ):

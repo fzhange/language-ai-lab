@@ -14,6 +14,7 @@ h1 { font-size: 17px; line-height: 1.2; font-weight: 600; margin: 0; letter-spac
 .icon-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; color: #737373; border-radius: 6px; flex-shrink: 0; }
 .icon-button:hover:not(:disabled) { background: var(--accent); color: var(--primary); }
 .icon-button:disabled { opacity: .32; }
+.conversation-copy { width: auto; gap: 6px; padding: 0 9px; font-size: 11px; color: var(--primary); background: var(--accent); }
 .tooltip { color: white; background: #262626; padding: 6px 9px; font-size: 11px; border-radius: 4px; z-index: 100; }
 .tooltip svg { fill: #262626; }
 .workspace { margin: 12px 28px 0; flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -43,6 +44,10 @@ textarea:read-only { opacity: .7; }
 .translation-status { display: block; font-size: 11px; color: #a3a3a3; margin-top: 6px; }
 .mentor-markdown { max-width: 760px; padding: 0 0 12px; }
 .mentor-turn + .mentor-turn { margin-top: 24px; }
+.mentor-turn-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: #737373; font-size: 11px; font-weight: 500; }
+.turn-copy { color: #0f766e; background: #f0fdfa; }
+.turn-copy:hover:not(:disabled) { color: #115e59; background: #ccfbf1; }
+.turn-copy:focus-visible { outline-color: #0f766e; }
 .learner-question { margin: 18px 0; padding: 10px 13px; background: var(--accent); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; color: #262626; }
 .follow-up-composer { display: flex; align-items: flex-end; gap: 8px; padding: 9px 10px; margin-top: 10px; border: 1px solid var(--border); border-radius: 6px; flex-shrink: 0; }
 .follow-up-composer:focus-within { border-color: var(--primary); }

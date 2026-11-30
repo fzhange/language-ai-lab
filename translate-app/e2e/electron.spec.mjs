@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 test('native app: secure preload, HTTP translation, clipboard, hide and wake', async () => {
   const requests = []
+  const longAnswer = 'digest 是名词，summary 更泛指摘要。\n\n' + '完整内容。'.repeat(22000)
   let continueStream
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json')
@@ -17,7 +18,7 @@ test('native app: secure preload, HTTP translation, clipboard, hide and wake', a
     requests.push(payload)
     if (request.url !== '/runs/stream') { response.statusCode = 404; response.end('{}'); return }
     response.setHeader('Content-Type', 'text/event-stream')
-    const answer = payload.input.follow_up ? 'digest 是名词，summary 更泛指摘要。' : payload.input.target_language === 'zh'
+    const answer = payload.input.follow_up === 'long explanation' ? longAnswer : payload.input.follow_up ? 'digest 是名词，summary 更泛指摘要。' : payload.input.target_language === 'zh'
       ? '## 译文\n理解，而非死记。\n\n## 用法与区别\n理解强调掌握含义。\n\n## 例句\nUnderstand the context.'
       : '## 译文\nUnderstand, don\'t memorize.\n\n## 用法与区别\nunderstand 强调理解含义。'
     const send = (event, data) => response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
@@ -74,7 +75,7 @@ test('native app: secure preload, HTTP translation, clipboard, hide and wake', a
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('理解，而非死记。')
     continueStream()
     await expect(page.getByRole('heading', { name: '例句' })).toBeVisible()
-    await page.getByRole('button', { name: 'Copy explanation' }).click()
+    await page.getByRole('button', { name: 'Copy conversation' }).click()
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain('## 用法与区别')
     expect(requests[0].assistant_id).toBe('translation-mentor')
     expect(requests[0].stream_mode).toEqual(['messages-tuple', 'values'])
@@ -89,6 +90,25 @@ test('native app: secure preload, HTTP translation, clipboard, hide and wake', a
     expect(requests.at(-1).input.follow_up).toBe('这个词和 summary 有什么区别？')
     expect(requests.at(-1).input.history.map((message) => message.role)).toEqual(['assistant'])
     expect(requests.at(-1).on_completion).toBe('delete')
+    await page.getByRole('button', { name: 'Copy explanation 2', exact: true }).click()
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('digest 是名词，summary 更泛指摘要。')
+    await page.getByRole('button', { name: 'Copy explanation 1', exact: true }).click()
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe('## 译文\n理解，而非死记。\n\n## 用法与区别\n理解强调掌握含义。\n\n## 例句\nUnderstand the context.')
+    await page.getByRole('button', { name: 'Copy conversation' }).click()
+    const transcript = await app.evaluate(({ clipboard }) => clipboard.readText())
+    expect(transcript).toBe([
+      "## Source\n\nUnderstand, don't memorize.",
+      '## Translation\n\n理解，而非死记。',
+      '## Explanation\n\n## 译文\n理解，而非死记。\n\n## 用法与区别\n理解强调掌握含义。\n\n## 例句\nUnderstand the context.',
+      '## Follow-up question\n\n这个词和 summary 有什么区别？',
+      '## Explanation\n\ndigest 是名词，summary 更泛指摘要。',
+    ].join('\n\n---\n\n'))
+    await followUp.fill('long explanation')
+    await followUp.press('Enter')
+    await page.getByRole('button', { name: 'Copy conversation' }).click()
+    const longTranscript = await app.evaluate(({ clipboard }) => clipboard.readText())
+    expect(longTranscript.length).toBeGreaterThan(100000)
+    expect(longTranscript).toBe(`${transcript}\n\n---\n\n## Follow-up question\n\nlong explanation\n\n---\n\n## Explanation\n\n${longAnswer}`)
     await page.screenshot({ path: 'test-results/translate-native.png' })
     const shortcutRegistered = await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Command+B'))
     expect(shortcutRegistered).toBe(true)
@@ -118,7 +138,8 @@ test('native app: secure preload, HTTP translation, clipboard, hide and wake', a
     // This status-only check never reads the user's foreground selection.
     const nativeStatus = await app.evaluate(({ app, systemPreferences }) => {
       const path = process.mainModule.require('node:path')
-      const ffi = process.mainModule.require('koffi')
+      const { createRequire } = process.mainModule.require('node:module')
+      const ffi = createRequire(path.join(app.getAppPath(), 'package.json'))('koffi')
       const lib = ffi.load(path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(),
         app.isPackaged ? 'selection-capture' : 'native/bin',
         `selection-capture-${process.arch === 'arm64' ? 'arm64' : 'x86_64'}.dylib`))

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
@@ -82,14 +82,14 @@ function CurrentLocation() {
 }
 
 describe('note selection persistence', () => {
-  it('opens the knowledge base from the home route with three navigation entries', async () => {
+  it('opens the knowledge base from the home route with four navigation entries', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/notes')
       ? { ok: true, json: async () => [{ path: 'one.md', title: 'One' }] }
       : { ok: true, text: async () => '# A note' })))
     render(<MemoryRouter initialEntries={['/']}><App /><CurrentLocation /></MemoryRouter>)
     expect(await screen.findByRole('article')).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/notes')
-    expect(within(screen.getByRole('navigation', { name: '主导航' })).getAllByRole('link')).toHaveLength(3)
+    expect(within(screen.getByRole('navigation', { name: '主导航' })).getAllByRole('link')).toHaveLength(4)
   })
 
   it('keeps the selected note in the URL and restores it after a reload', async () => {
@@ -192,6 +192,114 @@ describe('notes sidebar resizing', () => {
   })
 })
 
+describe('reading sidebar collapse', () => {
+  function renderReadingPage() {
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/notes')
+      ? { ok: true, json: async () => [{ path: 'first.md', title: 'First' }, { path: 'ielts/second.md', title: 'Second' }] }
+      : { ok: true, text: async () => url.includes('second') ? '# Selected note\n\nKeep reading here.' : '# First note' })))
+    return render(<MemoryRouter initialEntries={['/notes?note=ielts%2Fsecond.md']}><App /><CurrentLocation /></MemoryRouter>)
+  }
+
+  it('collapses each sidebar independently and keeps the selected article mounted without reloading it', async () => {
+    renderReadingPage()
+    const heading = await screen.findByRole('heading', { name: 'Selected note' })
+    const article = screen.getByRole('article')
+    const fetched = vi.mocked(fetch).mock.calls.length
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: '收起主导航' }))
+    expect(screen.getByRole('button', { name: '展开主导航' })).toHaveAttribute('aria-expanded', 'false')
+    const navigation = screen.getByRole('navigation', { name: '主导航' })
+    expect(navigation).toHaveClass('md:w-18')
+    expect(within(navigation).getAllByRole('link')).toHaveLength(4)
+    expect(within(navigation).getByRole('link', { name: '知识库笔记' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: '收起知识目录' })).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(screen.getByRole('button', { name: '收起知识目录' }))
+    const directoryToggle = screen.getByRole('button', { name: '展开知识目录' })
+    expect(directoryToggle).toHaveAttribute('aria-expanded', 'false')
+    expect(directoryToggle).toHaveAttribute('aria-controls', 'notes-directory-content')
+    expect(screen.queryByRole('button', { name: 'second.md' })).toBeNull()
+    expect(screen.queryByRole('separator', { name: '调整知识目录宽度' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Selected note' })).toBe(heading)
+    expect(screen.getByRole('article')).toBe(article)
+    expect(vi.mocked(fetch).mock.calls.length).toBe(fetched)
+    expect(screen.getByTestId('location')).toHaveTextContent('/notes?note=ielts%2Fsecond.md')
+
+    await user.click(screen.getByRole('button', { name: '展开主导航' }))
+    expect(navigation).toHaveClass('md:w-60')
+    expect(screen.getByRole('button', { name: '展开知识目录' })).toHaveAttribute('aria-expanded', 'false')
+    await user.click(screen.getByRole('button', { name: '展开知识目录' }))
+    expect(screen.getByRole('button', { name: 'second.md' })).toHaveClass('bg-accent')
+    expect(screen.getByRole('separator', { name: '调整知识目录宽度' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Selected note' })).toBe(heading)
+  })
+
+  it('restores both collapsed preferences after a reload and preserves the resized directory width', async () => {
+    window.localStorage.setItem('notes-sidebar-width', '400')
+    const view = renderReadingPage()
+    await screen.findByRole('heading', { name: 'Selected note' })
+    expect(screen.getByRole('separator', { name: '调整知识目录宽度' })).toHaveAttribute('aria-valuenow', '400')
+    await userEvent.click(screen.getByRole('button', { name: '收起主导航' }))
+    await userEvent.click(screen.getByRole('button', { name: '收起知识目录' }))
+    expect(window.localStorage.getItem('main-sidebar-collapsed')).toBe('true')
+    expect(window.localStorage.getItem('notes-sidebar-collapsed')).toBe('true')
+    expect(window.localStorage.getItem('notes-sidebar-width')).toBe('400')
+
+    view.unmount()
+    renderReadingPage()
+    await screen.findByRole('heading', { name: 'Selected note' })
+    expect(screen.getByRole('button', { name: '展开主导航' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: '展开知识目录' })).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(screen.getByRole('button', { name: '展开知识目录' }))
+    expect(screen.getByRole('separator', { name: '调整知识目录宽度' })).toHaveAttribute('aria-valuenow', '400')
+    expect(screen.getByRole('button', { name: '展开主导航' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('supports keyboard toggles and still works when browser storage is unavailable', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Storage unavailable') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage unavailable') })
+    renderReadingPage()
+    await screen.findByRole('heading', { name: 'Selected note' })
+    const user = userEvent.setup()
+    screen.getByRole('button', { name: '收起主导航' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: '展开主导航' })).toHaveFocus()
+    screen.getByRole('button', { name: '收起知识目录' }).focus()
+    await user.keyboard(' ')
+    expect(screen.getByRole('button', { name: '展开知识目录' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: '收起知识目录' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'second.md' })).toHaveClass('bg-accent')
+  })
+
+  it('recalculates the directory width when the main sidebar changes the available reading space', async () => {
+    let resized: ResizeObserverCallback | undefined
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { resized = callback }
+      observe = observe
+      disconnect = disconnect
+    })
+    window.localStorage.setItem('notes-sidebar-width', '400')
+    let availableWidth = 600
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ width: availableWidth, left: 0 } as DOMRect))
+    const view = renderReadingPage()
+    const separator = await screen.findByRole('separator', { name: '调整知识目录宽度' })
+    await waitFor(() => expect(separator).toHaveAttribute('aria-valuenow', '272'))
+    expect(observe).toHaveBeenCalled()
+    availableWidth = 768
+    await userEvent.click(screen.getByRole('button', { name: '收起主导航' }))
+    expect(resized).toBeDefined()
+    act(() => resized!([], {} as ResizeObserver))
+    expect(separator).toHaveAttribute('aria-valuenow', '400')
+    expect(window.localStorage.getItem('notes-sidebar-width')).toBe('400')
+    view.unmount()
+    expect(disconnect).toHaveBeenCalled()
+  })
+})
+
 describe('page readability', () => {
   it.each([
     ['highlights', HighlightsPage, '我的高亮'],
@@ -244,8 +352,9 @@ describe('highlight organization', () => {
     expect(within(tools).queryByText('快速查找')).not.toBeInTheDocument()
     expect(within(tools).getByText('1 条')).toBeInTheDocument()
     const tabs = within(tools).getByRole('tablist', { name: '高亮查看方式' })
-    expect(tabs).toHaveClass('mt-3', 'grid', 'grid-cols-2', 'sm:grid-cols-4')
-    expect(within(tabs).getAllByRole('tab')).toHaveLength(4)
+    expect(tabs).toHaveClass('mt-3', 'grid', 'grid-cols-2', 'sm:grid-cols-5')
+    expect(within(tabs).getAllByRole('tab')).toHaveLength(5)
+    expect(within(tabs).getByRole('tab', { name: '按周期' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('searches only highlighted text, ignoring case and surrounding whitespace', async () => {
@@ -256,6 +365,7 @@ describe('highlight organization', () => {
     ]
     renderPage(<HighlightsPage />)
     const search = await screen.findByRole('searchbox', { name: '搜索高亮' })
+    await userEvent.click(screen.getByRole('tab', { name: '按网址' }))
     await userEvent.type(search, '  MoRtAlItY  ')
     const panel = screen.getByRole('tabpanel')
     expect(within(panel).getAllByRole('listitem')).toHaveLength(2)
@@ -291,6 +401,7 @@ describe('highlight organization', () => {
     highlights.rows = [makeHighlight('a', { exact: 'stems' })]
     renderPage(<HighlightsPage />)
     const search = await screen.findByRole('searchbox', { name: '搜索高亮' })
+    await userEvent.click(screen.getByRole('tab', { name: '按网址' }))
     await userEvent.type(search, 'missing')
     expect(screen.getByText('找到 0 条')).toBeInTheDocument()
     expect(within(screen.getByRole('tabpanel')).getByText('没有找到匹配的高亮')).toBeInTheDocument()
@@ -306,7 +417,8 @@ describe('highlight organization', () => {
     ]
     const user = userEvent.setup()
     renderPage(<HighlightsPage />)
-    expect(await screen.findByRole('tab', { name: '按网址' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(await screen.findByRole('tab', { name: '按网址' }))
+    expect(screen.getByRole('tab', { name: '按网址' })).toHaveAttribute('aria-selected', 'true')
     expect(within(screen.getByRole('tabpanel')).getAllByRole('heading', { name: 'Shared title' })).toHaveLength(2)
     expect(screen.getByText('https://example.com/a')).toBeInTheDocument()
     expect(screen.getByText('https://example.com/b')).toBeInTheDocument()
@@ -326,6 +438,7 @@ describe('highlight organization', () => {
       makeHighlight('b', { exact: 'Second phrase' }),
     ]
     renderPage(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('tab', { name: '按网址' }))
     const panel = await screen.findByRole('tabpanel')
     const heading = within(panel).getByRole('heading', { name: 'Shared title' })
     expect(within(heading).getByRole('link')).toHaveAttribute('href', 'https://example.com/a')

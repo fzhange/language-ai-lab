@@ -1,0 +1,66 @@
+:root {
+  --font-prose: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: 'Comic Sans MS', ui-sans-serif, system-ui, sans-serif;
+  color: #243046;
+  background: #fff;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+#lesson { padding: 24px; overflow-wrap: anywhere; }
+h2 { font-size: 23px; line-height: 1.4; margin: 8px 0 18px; letter-spacing: -.025em; text-wrap: balance; }
+h3 { margin: 0 0 10px; }
+p { margin: 0; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .15em; color: #5971a2; }
+
+/* Explanations have their own reading rhythm; English examples keep the app's
+   familiar handwriting style. Markdown is rendered as inert DOM elements. */
+.prose { font-family: var(--font-prose); font-size: 15px; line-height: 1.85; }
+.prose > * + * { margin-top: 12px; }
+.prose strong { font-weight: 650; color: #213b60; }
+.prose em { font-style: italic; }
+.prose h4 { font-size: 15px; line-height: 1.6; font-weight: 650; color: #213b60; margin: 18px 0 8px; }
+.prose h4:first-child { margin-top: 0; }
+.prose ul, .prose ol { padding-left: 1.4em; margin-bottom: 0; }
+.prose li { padding-left: .25em; }
+.prose li + li { margin-top: 8px; }
+.prose li::marker { color: #6b89b5; }
+.prose li > p + p { margin-top: 8px; }
+.prose :not(pre) > code { padding: 2px 5px; border-radius: 4px; background: #eaf0fb; color: #244f93; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; white-space: break-spaces; }
+.prose pre { margin-bottom: 0; padding: 12px 14px; overflow-x: auto; border-radius: 8px; background: #edf2f9; font-size: 13px; line-height: 1.7; }
+.prose blockquote { margin-left: 0; margin-right: 0; padding-left: 14px; border-left: 2px solid #b9cbed; }
+.prose hr { border: 0; border-top: 1px solid #e0e7f1; }
+.insight { padding: 18px 20px; border-left: 3px solid #83a9f7; border-radius: 0 10px 10px 0; background: #f7f9fd; color: #4b5e78; }
+
+.examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 22px; }
+button { font: inherit; cursor: pointer; transition: background .15s, border-color .15s; line-height: 1.55; }
+button:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.example { text-align: left; border: 1px solid #e0e5ee; border-radius: 12px; background: #fafbfd; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.example:hover { background: #f2f6ff; }
+.example.selected { border-color: #2563eb; background: #eff5ff; }
+.example-label { font-size: 12px; color: #5971a2; font-weight: 700; }
+.sentence { font-size: 19px; color: #192b4a; }
+.meaning { font-family: var(--font-prose); font-size: 14px; line-height: 1.8; color: #5e6d82; }
+.explanation { margin: 14px 0 22px; padding: 15px 18px; border-left: 3px solid #83a9f7; background: #f5f8ff; border-radius: 0 8px 8px 0; color: #455772; }
+.exercise { border-top: 1px solid #e7ebf2; padding-top: 20px; }
+.exercise-prompt { margin-bottom: 15px; font-size: 16px; color: #32445d; }
+.option { display: block; width: 100%; padding: 12px 15px; margin-top: 9px; border: 1px solid #e0e5ee; border-radius: 9px; background: #fff; text-align: left; }
+.option:hover, .option.chosen { background: #eff5ff; border-color: #8baef0; }
+.feedback { margin-top: 14px; border-radius: 9px; padding: 16px 18px; background: #fff8ee; color: #815721; }
+.feedback.correct { background: #eef9f2; color: #2c6945; }
+.feedback > .prose { margin-top: 8px; }
+.feedback .prose strong { color: inherit; }
+.follow-up { margin-top: 20px; background: none; border: 0; padding: 0; color: #2563eb; text-align: left; font-size: 14px; }
+.follow-up:disabled { opacity: .5; cursor: wait; }
+.error { margin-top: 12px; color: #b42318; font-size: 14px; }
+
+@media (max-width: 540px) {
+  #lesson { padding: 18px; }
+  .examples { grid-template-columns: 1fr; }
+  h2 { font-size: 21px; }
+  .sentence { font-size: 18px; }
+  .insight { padding: 15px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

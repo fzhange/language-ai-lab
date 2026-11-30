@@ -1,0 +1,269 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import '@testing-library/jest-dom/vitest'
+
+import type { HighlightRow } from '../lib/supabase'
+
+const db = vi.hoisted(() => ({ rows: [] as HighlightRow[], ranges: [] as number[][] }))
+const auth = vi.hoisted(() => ({ user: { id: 'reader' }, supabaseReady: true }))
+vi.mock('../lib/auth', () => ({ useAuth: () => auth }))
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    from: () => {
+      const query = {
+        select: () => query,
+        is: () => query,
+        order: () => query,
+        range: (start: number, end: number) => {
+          db.ranges.push([start, end])
+          return Promise.resolve({ data: db.rows.slice(start, end + 1), error: null })
+        },
+      }
+      return query
+    },
+  },
+}))
+
+import { HighlightsPage } from './HighlightsPage'
+
+function highlight(id: string, createdAt: string | undefined, overrides: Partial<HighlightRow> = {}): HighlightRow {
+  return { id, user_id: 'reader', page_url: `https://example.org/${id}`, page_title: `Source ${id}`, exact: id,
+    color: '#fff3d6', prefix: '', suffix: '', note: '', insight: '', created_at: createdAt, ...overrides }
+}
+
+function week(key: string) {
+  return within(screen.getByRole('region', { name: '高亮周分类' })).getByRole('button', { name: new RegExp(`^${key}，`) })
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 10, 25, 12))
+  db.rows = [highlight('Current phrase', '2026-11-25T12:00:00', { note: 'Why this wording fits.', insight: 'My understanding.' })]
+  db.ranges.length = 0
+})
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs() })
+
+describe('highlight period archive', () => {
+  it('opens the current week and keeps its highlights, notes, insights and original sources readable', async () => {
+    render(<HighlightsPage />)
+    expect(await screen.findByRole('tab', { name: '按周期' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(screen.getByRole('group', { name: '查看范围' })).getByRole('button', { name: '按周' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { name: '2026M11W5' })).toBeInTheDocument()
+    expect(week('2026M11W5')).toHaveAttribute('aria-pressed', 'true')
+    expect(week('2026M11W5')).toHaveAccessibleName('2026M11W5，11 月 23 日至 29 日，1 条')
+    const panel = screen.getByRole('tabpanel')
+    expect(within(panel).getByText('Current phrase', { selector: 'mark' })).toBeInTheDocument()
+    expect(within(panel).getByText('Why this wording fits.')).toBeInTheDocument()
+    expect(within(panel).getByText('My understanding.')).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: '来源：Source Current phrase' })).toHaveAttribute('href', 'https://example.org/Current phrase')
+  })
+
+  it('uses the same clipped Monday-to-Sunday weeks as collections, with six weeks and exact month boundaries', async () => {
+    db.rows = [
+      highlight('October ending', '2026-10-31T23:59:59'),
+      highlight('Sunday first', '2026-11-01T12:00:00'),
+      highlight('Monday second', '2026-11-02T00:00:00'),
+      highlight('Sunday second', '2026-11-08T23:59:59'),
+      highlight('Sunday fourth', '2026-11-22T23:59:59'),
+      highlight('Monday fifth', '2026-11-23T00:00:00'),
+      highlight('Sunday fifth', '2026-11-29T23:59:59'),
+      highlight('Monday sixth', '2026-11-30T00:00:00'),
+      highlight('December beginning', '2026-12-01T00:00:00'),
+    ]
+    render(<HighlightsPage />)
+    await screen.findByRole('region', { name: '高亮周分类' })
+    expect(week('2026M11W1')).toHaveAccessibleName('2026M11W1，11 月 1 日至 1 日，1 条')
+    expect(week('2026M11W2')).toHaveAccessibleName('2026M11W2，11 月 2 日至 8 日，2 条')
+    expect(week('2026M11W5')).toHaveAccessibleName('2026M11W5，11 月 23 日至 29 日，2 条')
+    expect(week('2026M11W6')).toHaveAccessibleName('2026M11W6，11 月 30 日至 30 日，1 条')
+    expect(within(screen.getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByText('Sunday fourth', { selector: 'mark' })).toBeNull()
+    expect(screen.queryByText('December beginning', { selector: 'mark' })).toBeNull()
+    await userEvent.click(week('2026M11W2'))
+    expect(screen.getByText('Monday second', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.getByText('Sunday second', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.queryByText('Monday fifth', { selector: 'mark' })).toBeNull()
+  })
+
+  it('keeps zero-highlight weeks selectable and explains an empty week', async () => {
+    render(<HighlightsPage />)
+    await screen.findByRole('region', { name: '高亮周分类' })
+    await userEvent.click(week('2026M11W3'))
+    expect(week('2026M11W3')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { name: '2026M11W3' })).toBeInTheDocument()
+    expect(screen.getByText('本周还没有高亮')).toBeInTheDocument()
+    expect(screen.queryByText('Current phrase', { selector: 'mark' })).toBeNull()
+  })
+
+  it('navigates months, jumps to another year, crosses December and returns to the current week', async () => {
+    db.rows.push(highlight('Old discovery', '2025-12-01T12:00:00'))
+    render(<HighlightsPage />)
+    await screen.findByRole('region', { name: '高亮周分类' })
+    await userEvent.click(screen.getByRole('button', { name: '上个月' }))
+    expect(screen.getByRole('button', { name: '选择月份，当前 2026 年 10 月' })).toBeInTheDocument()
+    expect(week('2026M10W1')).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: '选择月份，当前 2026 年 10 月' }))
+    const picker = screen.getByRole('dialog', { name: '选择月份' })
+    await userEvent.click(within(picker).getByRole('button', { name: '上一年' }))
+    expect(within(picker).getByRole('spinbutton', { name: '年份' })).toHaveValue(2025)
+    await userEvent.click(within(picker).getByRole('button', { name: '12 月' }))
+    expect(screen.queryByRole('dialog', { name: '选择月份' })).toBeNull()
+    expect(screen.getByText('Old discovery', { selector: 'mark' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '下个月' }))
+    expect(screen.getByRole('button', { name: '选择月份，当前 2026 年 1 月' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '选择月份，当前 2026 年 1 月' }))
+    await userEvent.click(screen.getByRole('button', { name: '回到本月' }))
+    expect(week('2026M11W5')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Current phrase', { selector: 'mark' })).toBeInTheDocument()
+  })
+
+  it('counts search matches in each week and remembers the selected week across all four other views', async () => {
+    db.rows.push(
+      highlight('Earlier phrase', '2026-11-22T12:00:00', { exact: 'current phrase in context' }),
+      highlight('Unmatched', '2026-11-25T12:00:00', { note: 'current phrase' }),
+    )
+    render(<HighlightsPage />)
+    const search = await screen.findByRole('searchbox', { name: '搜索高亮' })
+    await userEvent.type(search, 'current phrase')
+    expect(screen.getByText('找到 2 条')).toBeInTheDocument()
+    expect(week('2026M11W5')).toHaveAccessibleName('2026M11W5，11 月 23 日至 29 日，1 条')
+    expect(week('2026M11W4')).toHaveAccessibleName('2026M11W4，11 月 16 日至 22 日，1 条')
+    await userEvent.click(week('2026M11W3'))
+    expect(screen.getByText('本周没有匹配的高亮')).toBeInTheDocument()
+    await userEvent.click(week('2026M11W4'))
+    expect(screen.getByText('current phrase in context', { selector: 'mark' })).toBeInTheDocument()
+    for (const label of ['按网址', '按标题', '按时间', '高亮频次']) {
+      await userEvent.click(screen.getByRole('tab', { name: label }))
+      expect(search).toHaveValue('current phrase')
+      expect(screen.queryByRole('region', { name: '高亮周分类' })).toBeNull()
+      expect(screen.queryByText('Unmatched', { selector: 'mark' })).toBeNull()
+    }
+    await userEvent.click(screen.getByRole('tab', { name: '按周期' }))
+    expect(week('2026M11W4')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('current phrase in context', { selector: 'mark' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '清空搜索' }))
+    expect(week('2026M11W5')).toHaveAccessibleName('2026M11W5，11 月 23 日至 29 日，2 条')
+  })
+
+  it('keeps missing and invalid dates accessible in their own bucket', async () => {
+    db.rows.push(highlight('Missing date', undefined), highlight('Invalid date', 'invalid'))
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '未知日期 2' }))
+    expect(screen.getByRole('heading', { name: '未知日期的高亮' })).toBeInTheDocument()
+    expect(screen.getByText('Missing date', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.getByText('Invalid date', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.queryByText('Current phrase', { selector: 'mark' })).toBeNull()
+  })
+
+  it('assigns UTC timestamps using the same local calendar as the existing time view', async () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    db.rows = [highlight('Sunday evening', '2026-11-23T00:30:00Z'), highlight('Monday morning', '2026-11-23T18:00:00Z')]
+    render(<HighlightsPage />)
+    await screen.findByRole('region', { name: '高亮周分类' })
+    expect(week('2026M11W4')).toHaveAccessibleName('2026M11W4，11 月 16 日至 22 日，1 条')
+    expect(week('2026M11W5')).toHaveAccessibleName('2026M11W5，11 月 23 日至 29 日，1 条')
+    expect(screen.getByText('Monday morning', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.queryByText('Sunday evening', { selector: 'mark' })).toBeNull()
+  })
+
+  it('includes records from later database pages in both counts and the selected week', async () => {
+    db.rows = [
+      ...Array.from({ length: 1000 }, (_, index) => highlight(`Earlier ${index}`, '2026-11-22T12:00:00')),
+      highlight('Last page', '2026-11-25T12:00:00'),
+    ]
+    render(<HighlightsPage />)
+    expect(await screen.findByText('Last page', { selector: 'mark' })).toBeInTheDocument()
+    expect(week('2026M11W4')).toHaveAccessibleName('2026M11W4，11 月 16 日至 22 日，1000 条')
+    expect(week('2026M11W5')).toHaveAccessibleName('2026M11W5，11 月 23 日至 29 日，1 条')
+    expect(db.ranges).toEqual([[0, 999], [1000, 1999]])
+  })
+
+  it('supports keyboard navigation through the new period tab and existing tabs', async () => {
+    render(<HighlightsPage />)
+    const weekly = await screen.findByRole('tab', { name: '按周期' })
+    weekly.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: '按网址' })).toHaveFocus()
+    await userEvent.keyboard('{Home}')
+    expect(weekly).toHaveFocus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(screen.getByRole('tab', { name: '高亮频次' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(weekly).toHaveFocus()
+    expect(weekly).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows the entire selected month grouped by week and opens a week directly', async () => {
+    db.rows.push(
+      highlight('Early November', '2026-11-02T12:00:00'),
+      highlight('Late October', '2026-10-31T12:00:00'),
+      highlight('Next month', '2026-12-01T12:00:00'),
+      highlight('Unknown', undefined),
+    )
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '按月' }))
+    expect(screen.getByRole('region', { name: '高亮月分类' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '2026 年 11 月' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '第 2 周' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '第 5 周' })).toBeInTheDocument()
+    expect(within(screen.getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByText('Late October', { selector: 'mark' })).toBeNull()
+    expect(screen.queryByText('Next month', { selector: 'mark' })).toBeNull()
+    expect(screen.queryByText('Unknown', { selector: 'mark' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '查看 2026M11W2' }))
+    expect(screen.getByRole('button', { name: '按周' })).toHaveAttribute('aria-pressed', 'true')
+    expect(week('2026M11W2')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Early November', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.queryByText('Current phrase', { selector: 'mark' })).toBeNull()
+  })
+
+  it('shows the selected year grouped by month, changes years and opens a month directly', async () => {
+    db.rows.push(
+      highlight('October phrase', '2026-10-31T12:00:00'),
+      highlight('Another year', '2025-11-25T12:00:00'),
+      highlight('Unknown', undefined),
+    )
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '按年' }))
+    expect(screen.getByRole('region', { name: '高亮年分类' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '2026 年' })).toBeInTheDocument()
+    expect(within(screen.getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('heading', { name: '2026 年 11 月' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '2026 年 10 月' })).toBeInTheDocument()
+    expect(screen.queryByText('Another year', { selector: 'mark' })).toBeNull()
+    expect(screen.queryByText('Unknown', { selector: 'mark' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '上一年' }))
+    expect(screen.getByRole('heading', { name: '2025 年' })).toBeInTheDocument()
+    expect(screen.getByText('Another year', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.queryByText('Current phrase', { selector: 'mark' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '下一年' }))
+    await userEvent.click(screen.getByRole('button', { name: '查看 2026 年 10 月' }))
+    expect(screen.getByRole('button', { name: '按月' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { name: '2026 年 10 月' })).toBeInTheDocument()
+    expect(screen.getByText('October phrase', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.queryByText('Current phrase', { selector: 'mark' })).toBeNull()
+  })
+
+  it('keeps search active across week, month and year and explains an empty period', async () => {
+    db.rows.push(highlight('October phrase', '2026-10-31T12:00:00', { exact: 'current thought' }))
+    render(<HighlightsPage />)
+    const search = await screen.findByRole('searchbox', { name: '搜索高亮' })
+    await userEvent.type(search, 'current')
+    await userEvent.click(screen.getByRole('button', { name: '按月' }))
+    expect(search).toHaveValue('current')
+    expect(within(screen.getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: '按年' }))
+    expect(search).toHaveValue('current')
+    expect(within(screen.getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: '上一年' }))
+    expect(screen.getByText('本年没有匹配的高亮')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '按月' }))
+    expect(screen.getByText('本月没有匹配的高亮')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '清空搜索' }))
+    expect(screen.getByText('本月还没有高亮')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '按年' }))
+    expect(screen.getByText('本年还没有高亮')).toBeInTheDocument()
+  })
+})

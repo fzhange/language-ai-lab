@@ -4,7 +4,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import mark from '../assets/mark.svg'
 import { detectLanguage } from './language'
 import IconButton from './IconButton'
-import MentorAnswer from './MentorAnswer'
+import MentorTurn from './MentorTurn'
 import type { ConversationMessage, Language, Settings, TranslationRequest, WakePayload } from './types'
 
 const MAX_LENGTH = 10000
@@ -311,8 +311,17 @@ export default function App() {
   }
 
   async function copy() {
+    if (!desktop || busy || !latestAnswer) return
+    const sections = [
+      `## Source\n\n${activeText.current || text}`,
+      ...(focus.trim() ? [`## Focus word or phrase\n\n${focus}`] : []),
+      ...(translation ? [`## ${translationComplete ? 'Translation' : 'Partial translation'}\n\n${translation}`] : []),
+      ...history.map((message) => `## ${message.role === 'user' ? 'Follow-up question' : 'Explanation'}\n\n${message.content}`),
+      ...(pendingQuestion ? [`## Follow-up question\n\n${pendingQuestion}`] : []),
+      ...(result ? [`## Partial explanation\n\n${result}`] : []),
+    ]
     try {
-      await desktop!.writeClipboard(latestAnswer)
+      await desktop.writeClipboard(sections.join('\n\n---\n\n'))
       setCopied(true)
       clearTimeout(copyTimer.current)
       copyTimer.current = setTimeout(() => setCopied(false), 2000)
@@ -327,6 +336,17 @@ export default function App() {
       clearTimeout(translationCopyTimer.current)
       translationCopyTimer.current = setTimeout(() => setTranslationCopied(false), 2000)
     } catch (error) { setError(messageOf(error)) }
+  }
+
+  async function copyTurn(answer: string) {
+    if (!desktop) return false
+    try {
+      await desktop.writeClipboard(answer)
+      return true
+    } catch (error) {
+      setError(messageOf(error))
+      return false
+    }
   }
 
   async function save(event: React.FormEvent) {
@@ -400,7 +420,7 @@ export default function App() {
 
           <section className="pane result-pane" aria-label="Mentor explanation">
             <div className="pane-header"><span className="mentor-label"><BookOpen size={15} />Language mentor</span>
-              <IconButton className={`icon-button ${copied ? 'copied' : ''}`} label={copied ? 'Copied' : 'Copy explanation'} disabled={!latestAnswer || busy || !desktop} onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}</IconButton>
+              <IconButton className="icon-button conversation-copy" label={copied ? 'Conversation copied' : 'Copy conversation'} disabled={!latestAnswer || busy || !desktop} onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}<span>{copied ? 'Copied' : 'Copy all'}</span></IconButton>
             </div>
             <div ref={answerScroll} className={`translation-output ${!latestAnswer ? 'empty' : ''}`} aria-busy={busy} onScroll={() => {
               const el = answerScroll.current!
@@ -421,10 +441,10 @@ export default function App() {
               </section>}
               {history.map((message, index) => message.role === 'user'
                 ? <div key={index} className="learner-question">{message.content}</div>
-                : <article key={index} className="mentor-turn"><MentorAnswer text={message.content} /></article>)}
+                : <MentorTurn key={index} text={message.content} number={Math.floor(index / 2) + 1} disabled={!desktop} onCopy={copyTurn} />)}
               {pendingQuestion && <div className="learner-question">{pendingQuestion}</div>}
               {result
-                ? <article className="mentor-turn"><MentorAnswer text={result} /><span className="stream-caret" aria-hidden="true" /></article>
+                ? <MentorTurn key={`pending-${requestId.current}`} text={result} number={Math.ceil(history.length / 2) + 1} disabled={!desktop || busy} streaming={busy} partial={!busy} onCopy={copyTurn} />
                 : busy
                   ? <div className="mentor-skeleton" role="status" aria-label="Writing explanation">
                       <span className="skeleton-line skeleton-heading" style={{ width: '38%' }} />

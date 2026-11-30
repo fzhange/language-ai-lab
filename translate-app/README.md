@@ -64,6 +64,14 @@ The model runs in `generic-agent-service`, not in the desktop app.
   the question, Shift+Enter adds a line. You can keep asking about the same source;
   the earlier explanation and completed turns remain visible and provide context.
   Questions can use Chinese or English without changing the original direction.
+- The blue Copy all button copies the full conversation as Markdown: source, optional
+  focus, translation, initial explanation, and every follow-up question and answer
+  in order. Visible stopped/failed replies are included and marked as partial;
+  unsent drafts are omitted. Copy Chinese translation still copies just the translation.
+- Each mentor reply has a teal copy button at its top-right corner. It copies only
+  that reply's Markdown and shows its own confirmation. Earlier replies can be
+  copied while a follow-up is streaming; the new reply becomes copyable when it
+  finishes or is stopped.
 - Conversation stays in memory while the app is running. Editing source/focus,
   capturing new text, re-running Explain, or quitting clears it. It is not saved to
   disk, localStorage, or Supabase. Failed/stopped turns can be retried but are not

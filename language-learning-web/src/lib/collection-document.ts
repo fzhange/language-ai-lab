@@ -5,14 +5,14 @@ export type CollectionSummaryColor = typeof COLLECTION_SUMMARY_COLORS[number]
 
 export type CollectionMark =
   | { type: 'textStyle' | 'highlight'; attrs: { color: string } }
-  | { type: 'bold' | 'italic' | 'underline' | 'strike' }
+  | { type: 'bold' | 'italic' | 'underline' | 'strike' | 'code' }
   | { type: 'link'; attrs: { href: string; target?: '_blank' | null; rel?: string | null; class?: null; title?: null } }
 
 export interface CollectionNode {
-  type: 'text' | 'paragraph' | 'heading' | 'bulletList' | 'orderedList' | 'listItem' | 'blockquote' | 'horizontalRule' | 'sectionDivider' | 'summaryBlock'
+  type: 'text' | 'paragraph' | 'heading' | 'codeBlock' | 'bulletList' | 'orderedList' | 'listItem' | 'blockquote' | 'horizontalRule' | 'sectionDivider' | 'summaryBlock'
   text?: string
   marks?: CollectionMark[]
-  attrs?: { level?: number; textAlign?: 'left' | 'center' | 'right' | null; start?: number; type?: null; title?: string; color?: CollectionSummaryColor }
+  attrs?: { level?: number; textAlign?: 'left' | 'center' | 'right' | null; start?: number; type?: null; title?: string; color?: CollectionSummaryColor; language?: string | null }
   content?: CollectionNode[]
 }
 
@@ -21,12 +21,14 @@ export interface CollectionDoc {
   content: CollectionNode[]
 }
 
-const MAX_DEPTH = 8
+// Each list level adds a list and listItem, followed by paragraph/text nodes.
+// A depth of 32 allows 15 nested list levels while keeping recursion bounded.
+const MAX_DEPTH = 32
 const MAX_NODES = 3000
 const MAX_TEXT_LENGTH = 100000
 const MAX_DOCUMENT_WEIGHT = 500000
 const ALIGNMENT = ['left', 'center', 'right', null]
-const SIMPLE_MARKS = ['bold', 'italic', 'underline', 'strike']
+const SIMPLE_MARKS = ['bold', 'italic', 'underline', 'strike', 'code']
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -48,7 +50,7 @@ export function parseSafeCollectionUrl(value: unknown): string | null {
 function parseMark(value: unknown): CollectionMark | null {
   if (!isObject(value)) return null
   if (SIMPLE_MARKS.includes(value.type as string) && keysAre(value, ['type'])) {
-    return { type: value.type as 'bold' | 'italic' | 'underline' | 'strike' }
+    return { type: value.type as 'bold' | 'italic' | 'underline' | 'strike' | 'code' }
   }
   if (!keysAre(value, ['type', 'attrs']) || !isObject(value.attrs)) return null
   const attrs = value.attrs
@@ -81,16 +83,17 @@ export function parseCollectionDoc(value: unknown): CollectionDoc | null {
     weight += 80
     if (weight > MAX_DOCUMENT_WEIGHT) return null
     const kind = entry.type
-    const allowed = parent === 'doc' ? ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'sectionDivider', 'summaryBlock']
-      : parent === 'paragraph' || parent === 'heading' ? ['text']
+    const allowed = parent === 'doc' ? ['paragraph', 'heading', 'codeBlock', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'sectionDivider', 'summaryBlock']
+      : parent === 'paragraph' || parent === 'heading' || parent === 'codeBlock' ? ['text']
         : parent === 'bulletList' || parent === 'orderedList' ? ['listItem']
-          : parent === 'listItem' ? ['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList']
-            : parent === 'blockquote' ? ['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList']
+          : parent === 'listItem' ? ['paragraph', 'heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList']
+            : parent === 'blockquote' ? ['paragraph', 'heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList']
               : parent === 'summaryBlock' ? ['paragraph'] : []
     if (!allowed.includes(kind)) return null
     if (kind === 'text') {
       if (!keysAre(entry, ['type', 'text', 'marks']) || typeof entry.text !== 'string' ||
-        (entry.marks !== undefined && (!Array.isArray(entry.marks) || entry.marks.length > 7))) return null
+        (entry.marks !== undefined && (!Array.isArray(entry.marks) || entry.marks.length > 8)) ||
+        (parent === 'codeBlock' && Array.isArray(entry.marks) && entry.marks.length > 0)) return null
       characters += entry.text.length
       weight += entry.text.length
       if (characters > MAX_TEXT_LENGTH || weight > MAX_DOCUMENT_WEIGHT) return null
@@ -140,6 +143,13 @@ export function parseCollectionDoc(value: unknown): CollectionDoc | null {
           (entry.attrs.textAlign !== undefined && !ALIGNMENT.includes(entry.attrs.textAlign as null))) return null
         attrs = { ...(entry.attrs.textAlign !== undefined ? { textAlign: entry.attrs.textAlign as 'left' | 'center' | 'right' | null } : {}) }
       }
+    } else if (kind === 'codeBlock') {
+      if (entry.attrs !== undefined) {
+        if (!isObject(entry.attrs) || !keysAre(entry.attrs, ['language']) ||
+          (entry.attrs.language !== undefined && entry.attrs.language !== null &&
+            (typeof entry.attrs.language !== 'string' || !/^[\w+-]{1,64}$/.test(entry.attrs.language)))) return null
+        attrs = { ...(entry.attrs.language !== undefined ? { language: entry.attrs.language as string | null } : {}) }
+      }
     } else if (kind === 'orderedList') {
       if (entry.attrs !== undefined) {
         if (!isObject(entry.attrs) || !keysAre(entry.attrs, ['start', 'type']) ||
@@ -172,7 +182,7 @@ export function parseCollectionDoc(value: unknown): CollectionDoc | null {
 
 export function collectionPlainText(doc: CollectionDoc): string {
   function lines(node: CollectionNode): string[] {
-    if (node.type === 'paragraph' || node.type === 'heading') return [(node.content ?? []).map((child) => child.text ?? '').join('')]
+    if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock') return [(node.content ?? []).map((child) => child.text ?? '').join('')]
     if (node.type === 'horizontalRule') return []
     if (node.type === 'sectionDivider') return [node.attrs?.title ?? '']
     return (node.content ?? []).flatMap(lines)

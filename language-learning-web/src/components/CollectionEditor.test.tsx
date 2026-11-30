@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { CollectionEditor } from './CollectionEditor'
-import type { CollectionDoc } from '../lib/collection-document'
+import { parseCollectionDoc, type CollectionDoc, type CollectionNode } from '../lib/collection-document'
 
 beforeAll(() => {
   Range.prototype.getClientRects = () => ({ length: 0, item: () => null } as unknown as DOMRectList)
@@ -58,6 +58,28 @@ describe('collection editor', () => {
     expect(editor.querySelector('b')).toBeNull()
   })
 
+  it('pastes Markdown with headings, bold words and list context, then reopens the saved rich document', async () => {
+    const onChange = vi.fn()
+    const mounted = render(<CollectionEditor initialDoc={null} onChange={onChange} />)
+    const editor = screen.getByRole('textbox', { name: '收藏内容' })
+    const markdown = '## 例句对比\n\n- **concurrent** connections\n  单线程也可以处理并发连接。\n- **parallel** work\n\n> **小结**：关注时间与执行方式。'
+    fireEvent.paste(editor, { clipboardData: { getData: (format: string) => format === 'text/plain' ? markdown : '<script>bad()</script>' } })
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    expect(editor.querySelector('h2')).toHaveTextContent('例句对比')
+    expect(editor.querySelectorAll('ul > li')).toHaveLength(2)
+    expect(editor.querySelector('li')).toHaveTextContent('单线程也可以处理并发连接。')
+    expect(editor.querySelector('strong')).toHaveTextContent('concurrent')
+    expect(editor.querySelector('blockquote')).toHaveTextContent('小结')
+    expect(editor.querySelector('script')).toBeNull()
+    const saved = onChange.mock.lastCall![0] as CollectionDoc
+    expect(parseCollectionDoc(saved)).toEqual(saved)
+    mounted.unmount()
+    render(<CollectionEditor initialDoc={JSON.parse(JSON.stringify(saved))} onChange={vi.fn()} />)
+    const reopened = screen.getByRole('textbox', { name: '收藏内容' })
+    expect(reopened.querySelector('h2')).toHaveTextContent('例句对比')
+    expect(reopened.querySelectorAll('strong')).toHaveLength(3)
+  })
+
   it('shows white as the default background with an explicit white choice and an empty editor hint', () => {
     render(<CollectionEditor initialDoc={null} onChange={vi.fn()} />)
     const white = screen.getByRole('button', { name: '背景颜色 白色' })
@@ -100,6 +122,33 @@ describe('collection editor', () => {
     expect(screen.getByRole('button', { name: '清除选中格式' })).toBeInTheDocument()
   })
 
+  it.each(['bulletList', 'orderedList'] as const)('keeps four levels of %s valid after editing and reopening', async (kind) => {
+    const onChange = vi.fn()
+    let list: CollectionNode | undefined
+    for (let level = 4; level >= 1; level--) {
+      list = { type: kind, content: [{ type: 'listItem', content: [
+        { type: 'paragraph', content: [{ type: 'text', text: `Level ${level}` }] },
+        ...(list ? [list] : []),
+      ] }] }
+    }
+    const mounted = render(<CollectionEditor initialDoc={{ type: 'doc', content: [list!] }} onChange={onChange} />)
+    const editor = screen.getByRole('textbox', { name: '收藏内容' })
+    const selector = kind === 'bulletList' ? 'ul ul ul ul' : 'ol ol ol ol'
+    expect(editor.querySelector(selector)).toHaveTextContent('Level 4')
+    fireEvent.paste(editor, { clipboardData: { getData: () => 'Edited ' } })
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    const [doc, text] = onChange.mock.lastCall as [CollectionDoc | null, string]
+    expect(doc).not.toBeNull()
+    expect(parseCollectionDoc(doc)).toEqual(doc)
+    expect(text).toBe('Edited Level 1\nLevel 2\nLevel 3\nLevel 4')
+
+    mounted.unmount()
+    render(<CollectionEditor initialDoc={JSON.parse(JSON.stringify(doc))} onChange={vi.fn()} />)
+    const reopened = screen.getByRole('textbox', { name: '收藏内容' })
+    expect(reopened).toHaveTextContent('Edited Level 1')
+    expect(reopened.querySelector(selector)).toHaveTextContent('Level 4')
+  })
+
   it('switches to markdown mode, edits text, and syncs the parsed document', async () => {
     const onChange = vi.fn()
     const doc: CollectionDoc = { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Title' }] }] }
@@ -124,5 +173,26 @@ describe('collection editor', () => {
     await userEvent.click(screen.getByRole('tab', { name: '富文本' }))
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Heading')
     expect(screen.getByRole('textbox', { name: '收藏内容' })).toHaveTextContent('Body text')
+  })
+
+  it('keeps inline and fenced code intact through both editing modes and a literal paste inside code', async () => {
+    const onChange = vi.fn()
+    render(<CollectionEditor initialDoc={null} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('tab', { name: 'Markdown' }))
+    const markdown = '**`concurrent`** connections\n\n```js\n<script>literal()</script>\n```'
+    fireEvent.change(screen.getByRole('textbox', { name: '收藏内容（Markdown）' }), { target: { value: markdown } })
+    await userEvent.click(screen.getByRole('tab', { name: '富文本' }))
+    const editor = screen.getByRole('textbox', { name: '收藏内容' })
+    expect(editor.querySelector('strong code, code strong')).toHaveTextContent('concurrent')
+    expect(editor.querySelector('pre code')).toHaveTextContent('<script>literal()</script>')
+    expect(editor.querySelector('script')).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: 'Markdown' }))
+    expect(screen.getByRole('textbox', { name: '收藏内容（Markdown）' })).toHaveValue(markdown)
+    cleanup()
+    render(<CollectionEditor initialDoc={{ type: 'doc', content: [{ type: 'codeBlock', attrs: { language: 'js' }, content: [{ type: 'text', text: 'existing' }] }] }} onChange={onChange} />)
+    fireEvent.paste(screen.getByRole('textbox', { name: '收藏内容' }), { clipboardData: { getData: () => '**literal**\n## still code\n' } })
+    await waitFor(() => expect(onChange.mock.lastCall![1]).toBe('**literal**\n## still code\nexisting'))
+    expect(parseCollectionDoc(onChange.mock.lastCall![0])).not.toBeNull()
+    expect(onChange.mock.lastCall![0].content).toHaveLength(1)
   })
 })

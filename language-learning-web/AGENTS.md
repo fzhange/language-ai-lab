@@ -27,6 +27,7 @@ React Web 应用，阅读英语学习知识库，并整合浏览器插件沉淀�
 | `/notes` | 知识库笔记 | nature-of-language 内容 | 已接入 |
 | `/highlights` | 我的高亮 | Supabase `whw_highlights`（插件同步的数据） | 已接入 |
 | `/collections` | 我的收藏 | Supabase 用户收藏与周总结 | 已接入 |
+| `/mentor` | 英语导师 | LangGraph `english-mentor` + MCP Apps 教学工具 | 已接入 |
 
 ## 技术栈
 
@@ -42,6 +43,8 @@ React Web 应用，阅读英语学习知识库，并整合浏览器插件沉淀�
 4. **Markdown 渲染**：`react-markdown`。若未来引入 HTML 渲染，必须消毒（防 XSS）。
 5. **后端问题不绕行**：接口/数据问题由 Agent 服务或 Supabase 侧修，前端不做兼容 workaround。
 6. **CORS/部署**：本地开发直连 `http://localhost:2024`；生产环境需在网关层做鉴权代理，不把 LangGraph Server 直接暴露公网。
+7. **MCP Apps**：`MentorAppView` 用官方 `AppBridge` 接收工具输入/结果，在独立 origin 的 `/sandbox` 中运行教学 UI。禁止直接在主站执行 MCP HTML；sandbox 不得与主站同源。默认教学服务端口 3001。
+8. **导师会话**：当前页内存中保留有界历史，原生 `/runs/stream` 使用 `messages-tuple` + `values`，`on_completion=delete` / `on_disconnect=cancel`。不要将 JWT 写入 run config/state 或浏览器业务存储。切换账号/页面清空会话。
 
 ## 本地运行
 
@@ -68,4 +71,4 @@ src/
 
 - **依赖 `services/generic-agent-service`**：只读 `/notes` 接口（已接入）；首页 `/` 跳转 `/notes`。
 - **依赖 `words-highlight-in-web` 的 Supabase 数据**：`whw_highlights` schema 见该仓库 `AGENTS.md`，schema 变更需同步本仓库 `src/lib/supabase.ts` 的 `HighlightRow`
-- **知识库内容源**：`docs/nature-of-language-knowledge-base`，由后端只读接口提供。
+- **知识库内容源**：`nature-of-language-knowledge-base`，由后端只读接口提供。

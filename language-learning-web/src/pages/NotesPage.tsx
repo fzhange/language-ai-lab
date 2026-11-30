@@ -5,10 +5,12 @@ import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { BookOpenText } from 'lucide-react'
+import { BookOpenText, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
 import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
 import { LANGGRAPH_URL } from '../lib/config'
+import { useSidebarCollapse } from '../lib/use-sidebar-collapse'
 
 interface NoteMeta {
   path: string
@@ -38,6 +40,7 @@ export function NotesPage() {
   const [listError, setListError] = useState('')
   const [contentError, setContentError] = useState('')
   const [loadingList, setLoadingList] = useState(true)
+  const [directoryCollapsed, setDirectoryCollapsed] = useSidebarCollapse('notes-sidebar-collapsed')
   const [preferredWidth, setPreferredWidth] = useState(() => {
     try {
       const saved = window.localStorage.getItem(SIDEBAR_WIDTH_KEY)
@@ -66,7 +69,12 @@ export function NotesPage() {
     const fitToWindow = () => setAvailableMaxWidth(maxSidebarWidth(containerWidth()))
     fitToWindow()
     window.addEventListener('resize', fitToWindow)
-    return () => window.removeEventListener('resize', fitToWindow)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitToWindow)
+    if (layoutRef.current) observer?.observe(layoutRef.current)
+    return () => {
+      window.removeEventListener('resize', fitToWindow)
+      observer?.disconnect()
+    }
   }, [loadingList])
 
   const stopDragging = (event: PointerEvent<HTMLDivElement>) => {
@@ -154,13 +162,18 @@ export function NotesPage() {
   return (
     <div ref={layoutRef} className="flex h-full min-h-0 flex-col md:flex-row">
       <aside
-        style={{ '--notes-sidebar-width': `${sidebarWidth}px` } as CSSProperties}
-        className="max-h-44 w-full shrink-0 overflow-y-auto border-b bg-card p-4 md:max-h-none md:w-[var(--notes-sidebar-width)] md:border-r md:border-b-0 md:p-5"
+        aria-label="知识目录"
+        style={{ '--notes-sidebar-width': `${directoryCollapsed ? 48 : sidebarWidth}px` } as CSSProperties}
+        className={`w-full shrink-0 overflow-y-auto border-b bg-card md:max-h-none md:w-[var(--notes-sidebar-width)] md:border-r md:border-b-0 ${directoryCollapsed ? 'p-2' : 'max-h-44 p-4 md:p-5'}`}
       >
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-lg font-semibold"><BookOpenText className="size-4 text-primary" />知识目录</h2>
-          <Badge variant="secondary">{notes.length} 篇</Badge>
+        <div className={`flex items-center justify-between gap-2 ${directoryCollapsed ? 'md:justify-center' : 'mb-5'}`}>
+          <h2 className={`flex min-w-0 items-center gap-2 text-lg font-semibold ${directoryCollapsed ? 'md:sr-only' : ''}`}><BookOpenText className="size-4 shrink-0 text-primary" /><span className="truncate">知识目录</span></h2>
+          {!directoryCollapsed && <Badge variant="secondary" className="ml-auto shrink-0">{notes.length} 篇</Badge>}
+          <Button variant="ghost" size="icon-sm" aria-label={directoryCollapsed ? '展开知识目录' : '收起知识目录'} title={directoryCollapsed ? '展开知识目录' : '收起知识目录'} aria-expanded={!directoryCollapsed} aria-controls="notes-directory-content" onClick={() => setDirectoryCollapsed((current) => !current)}>
+            {directoryCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </Button>
         </div>
+        <div id="notes-directory-content" hidden={directoryCollapsed}>
         {grouped.map(([dir, items]) => (
           <section key={dir} className="mb-5">
             <h3 className="mb-2 px-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">{dir}</h3>
@@ -184,8 +197,9 @@ export function NotesPage() {
             ))}
           </section>
         ))}
+        </div>
       </aside>
-      <div
+      {!directoryCollapsed && <div
         role="separator"
         aria-label="调整知识目录宽度"
         aria-orientation="vertical"
@@ -213,7 +227,7 @@ export function NotesPage() {
         onKeyDown={resizeWithKeyboard}
       >
         <span className="h-10 w-0.5 rounded-full bg-muted-foreground/50 group-hover:bg-primary group-focus-visible:bg-primary" />
-      </div>
+      </div>}
       <article className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
         <div className="mx-auto max-w-[96rem] rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-6 sm:py-10">
           {loadingContent && <p className="text-base text-muted-foreground">加载中…</p>}
