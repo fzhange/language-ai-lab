@@ -10,7 +10,7 @@ import { useAuth } from '../lib/auth'
 import { collectionPlainText, parseCollectionDoc, parseSafeCollectionUrl, type CollectionDoc, type CollectionNode, type CollectionSummaryColor } from '../lib/collection-document'
 import { normalizeCollectionMarkdown } from '../lib/collection-markdown'
 import { collectionWeekForDate, collectionWeeksInMonth, formatCollectionWeekRange, parseCollectionWeekKey, shiftCollectionMonth } from '../lib/collection-weeks'
-import { createCollection, deleteCollection, listCollectionArchive, listCollectionsForPeriod, listCollectionsForWeek, saveCollectionWeekSummary, updateCollection, type CollectionArchive } from '../lib/collections'
+import { createCollection, deleteCollection, listCollectionArchive, listCollectionsForPeriod, listCollectionsForWeek, updateCollection, type CollectionArchive } from '../lib/collections'
 import type { CollectionRow } from '../lib/supabase'
 
 type Draft = { doc: CollectionDoc; text: string }
@@ -94,8 +94,6 @@ function CollectionsView({ user }: { user: User }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [invalidDraft, setInvalidDraft] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [summaryOpen, setSummaryOpen] = useState(false)
-  const [summaryDraft, setSummaryDraft] = useState('')
   const [monthPickerOpen, setMonthPickerOpen] = useState(false)
   const [pickerYear, setPickerYear] = useState(DEFAULT_COLLECTION_WEEK.year)
   const busy = useRef(false)
@@ -333,30 +331,6 @@ function CollectionsView({ user }: { user: User }) {
     }
   }
 
-  function openSummary() {
-    setSummaryDraft(selectedSummary)
-    setSummaryOpen(true)
-    setActionError('')
-    setActionNotice('')
-  }
-
-  async function saveSummary() {
-    if (busy.current || !selectedWeekKey) return
-    busy.current = true
-    setPending(true)
-    setActionError('')
-    try {
-      const saved = await saveCollectionWeekSummary(user.id, selectedWeekKey, summaryDraft.trim())
-      setArchive((current) => ({ ...current, summaries: { ...current.summaries, [saved.week_key]: saved.summary } }))
-      setSummaryOpen(false)
-    } catch (cause) {
-      setActionError((cause as Error).message)
-    } finally {
-      busy.current = false
-      setPending(false)
-    }
-  }
-
   function renderCollectionRows(items: CollectionRow[]) {
     return <ul aria-label="收藏列表" className="flex flex-col gap-4">
       {items.map((row) => {
@@ -451,26 +425,15 @@ function CollectionsView({ user }: { user: User }) {
         </Dialog.Portal>
       </Dialog.Root>
 
-      <Dialog.Root open={summaryOpen} onOpenChange={(open) => { if (!pending) setSummaryOpen(open) }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/45" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 space-y-5 rounded-xl bg-white p-6 shadow-2xl">
-            <div><Dialog.Title className="text-lg font-semibold text-slate-900">编辑本周总结</Dialog.Title><Dialog.Description className="mt-1 text-sm text-muted-foreground">用几句话记录这一周最重要的理解与发现。</Dialog.Description></div>
-            <textarea aria-label="本周总结" value={summaryDraft} disabled={pending} onChange={(event) => setSummaryDraft(event.target.value)} maxLength={4000} rows={6} className="w-full resize-y rounded-lg border p-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-primary/30" />
-            {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
-            <div className="flex justify-end gap-3"><Button variant="outline" disabled={pending} onClick={() => setSummaryOpen(false)}>取消</Button><Button disabled={pending} onClick={() => void saveSummary()}>{pending ? '保存中…' : '保存总结'}</Button></div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      {!editing && !summaryOpen && actionError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{actionError}</p>}
+      {!editing && actionError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{actionError}</p>}
       {actionNotice && <p role="status" className="rounded-xl border border-primary/20 bg-accent p-4 text-sm text-accent-foreground">{actionNotice}</p>}
       {listError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">加载收藏失败：{listError}</p>}
 
       {viewMode === 'week' ? <section aria-label={selectedWeekKey ?? '未分类收藏'} className="space-y-4">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>{selectedWeek ? <p className="text-xs font-medium text-primary">{year} 年 {month} 月 · 第 {selectedWeek.index} 周</p> : <p className="text-xs font-medium text-muted-foreground">需要整理</p>}<h2 className="mt-1 text-2xl font-semibold">{selectedWeekKey ?? '未分类'}</h2><p className="mt-1 text-sm text-muted-foreground">{selectedWeek ? `${formatCollectionWeekRange(selectedWeek)} · ${archive.counts[selectedWeek.key] ?? rows.length} 篇收藏` : `${archive.unassignedCount} 篇收藏`}</p></div>
-          {selectedWeekKey && <Button type="button" variant="outline" onClick={openSummary}><Pencil />编辑总结</Button>}
+        <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 className="shrink-0 text-lg font-semibold">{selectedWeekKey ?? '未分类'}</h2>
+          {selectedWeek ? <p className="text-sm font-medium text-primary">{year} 年 {month} 月 · 第 {selectedWeek.index} 周</p> : <p className="text-sm text-muted-foreground">需要整理</p>}
+          <p className="text-sm text-muted-foreground">{selectedWeek ? `${formatCollectionWeekRange(selectedWeek)} · ${archive.counts[selectedWeek.key] ?? rows.length} 篇收藏` : `${archive.unassignedCount} 篇收藏`}</p>
         </header>
 
         {selectedWeekKey && selectedSummary && <div className="rounded-lg bg-accent px-5 py-4"><p className="text-sm font-semibold text-primary">本周总结</p><p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{selectedSummary}</p></div>}

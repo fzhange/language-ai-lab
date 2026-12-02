@@ -10,7 +10,7 @@ import { collectionWeekForDate, collectionWeeksInMonth, formatCollectionWeekRang
 import type { CollectionRow } from '../lib/supabase'
 
 const auth = vi.hoisted(() => ({ user: { id: 'reader' } as { id: string } | null, supabaseReady: true }))
-const db = vi.hoisted(() => ({ archive: vi.fn(), list: vi.fn(), period: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), saveSummary: vi.fn() }))
+const db = vi.hoisted(() => ({ archive: vi.fn(), list: vi.fn(), period: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() }))
 
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ ...auth, signOut: vi.fn() }) }))
 vi.mock('../lib/collections', () => ({
@@ -20,7 +20,6 @@ vi.mock('../lib/collections', () => ({
   createCollection: db.create,
   updateCollection: db.update,
   deleteCollection: db.remove,
-  saveCollectionWeekSummary: db.saveSummary,
 }))
 vi.mock('../components/CollectionEditor', () => ({
   CollectionEditor: ({ initialDoc, onChange, disabled }: { initialDoc: { content: { content?: { text: string }[] }[] } | null; onChange: (doc: unknown) => void; disabled?: boolean }) => (
@@ -53,7 +52,6 @@ beforeEach(() => {
   db.create.mockResolvedValue(row)
   db.update.mockResolvedValue(row)
   db.remove.mockResolvedValue(undefined)
-  db.saveSummary.mockResolvedValue({ user_id: 'reader', week_key: currentWeek.key, summary: 'Updated summary', created_at: '', updated_at: '' })
 })
 
 afterEach(() => { cleanup(); vi.resetAllMocks() })
@@ -76,6 +74,7 @@ describe('weekly collections', () => {
     expect(await screen.findByText('Agent notes')).toBeInTheDocument()
     expect(screen.getByText('Saved text')).toBeInTheDocument()
     expect(screen.getByText('This week I understood proactive agents.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '编辑总结' })).toBeNull()
     expect(screen.getByRole('region', { name: '周分类' })).toHaveClass('border-b')
     const selectedWeek = screen.getByRole('button', { name: new RegExp(currentWeek.key) })
     expect(selectedWeek).toHaveAttribute('aria-pressed', 'true')
@@ -94,7 +93,7 @@ describe('weekly collections', () => {
     await userEvent.click(await screen.findByRole('button', { name: new RegExp(`${emptyWeek.key}.*0 篇`) }))
     await waitFor(() => expect(db.list).toHaveBeenCalledWith(emptyWeek.key))
     expect(screen.getByRole('heading', { name: emptyWeek.key })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '编辑总结' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '编辑总结' })).toBeNull()
     expect(screen.queryByText('还没有本周总结，点击记录这一周的理解。')).toBeNull()
     expect(screen.getByText('本周还没有收藏')).toBeInTheDocument()
   })
@@ -188,18 +187,6 @@ describe('weekly collections', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: '周分类' }), destination.key)
     await userEvent.click(screen.getByRole('button', { name: '保存收藏' }))
     await waitFor(() => expect(db.update).toHaveBeenCalledWith('one', 'reader', 'Agent notes\nSaved text', doc, destination.key))
-  })
-
-  it('edits and persists the selected week summary', async () => {
-    view()
-    await userEvent.click(await screen.findByRole('button', { name: '编辑总结' }))
-    const field = screen.getByRole('textbox', { name: '本周总结' })
-    expect(field).toHaveValue('This week I understood proactive agents.')
-    await userEvent.clear(field)
-    await userEvent.type(field, 'Updated summary')
-    await userEvent.click(screen.getByRole('button', { name: '保存总结' }))
-    await waitFor(() => expect(db.saveSummary).toHaveBeenCalledWith('reader', currentWeek.key, 'Updated summary'))
-    expect(await screen.findByText('Updated summary')).toBeInTheDocument()
   })
 
   it('requires confirmation before deleting an article', async () => {
