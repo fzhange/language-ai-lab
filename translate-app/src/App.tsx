@@ -15,6 +15,15 @@ function messageOf(error: unknown): string {
   return message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
 }
 
+function formatFollowUpQuestion(question: string): string {
+  const lines = question.replace(/\r\n?/g, '\n').split('\n')
+  const quote = lines.map((line, index) => {
+    const text = line.trim().replace(/[\\`*_{}\[\]<>()#+.!|>~-]/g, '\\$&')
+    return text ? `> **${text}**${index < lines.length - 1 ? '  ' : ''}` : '>'
+  }).join('\n')
+  return `## Follow-up question\n\n${quote}`
+}
+
 export default function App() {
   const desktop = window.desktop
   const [text, setText] = useState('')
@@ -316,8 +325,10 @@ export default function App() {
       `## Source\n\n${activeText.current || text}`,
       ...(focus.trim() ? [`## Focus word or phrase\n\n${focus}`] : []),
       ...(translation ? [`## ${translationComplete ? 'Translation' : 'Partial translation'}\n\n${translation}`] : []),
-      ...history.map((message) => `## ${message.role === 'user' ? 'Follow-up question' : 'Explanation'}\n\n${message.content}`),
-      ...(pendingQuestion ? [`## Follow-up question\n\n${pendingQuestion}`] : []),
+      ...history.map((message) => message.role === 'user'
+        ? formatFollowUpQuestion(message.content)
+        : `## Explanation\n\n${message.content}`),
+      ...(pendingQuestion ? [formatFollowUpQuestion(pendingQuestion)] : []),
       ...(result ? [`## Partial explanation\n\n${result}`] : []),
     ]
     try {

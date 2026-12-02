@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
 
 const answer = '## 译文\n捕获选中内容。\n\n## 语境与含义\n**capture** 在工具场景中表示主动捕获。\n\n## 重点拆解\n- capture the selection：捕获选中内容\n\n## 用法与区别\ncapture 比 get 更强调主动获取当前内容。\n\n## 例句\nCapture the current selection.\n捕获当前选中的内容。'
 
@@ -387,9 +388,9 @@ test('follow-ups preserve original context and all completed turns without chang
     '## Source\n\ncapture',
     '## Translation\n\n捕获选中内容。',
     `## Explanation\n\n${answer}`,
-    '## Follow-up question\n\n和 get 有什么区别？',
+    '## Follow-up question\n\n> **和 get 有什么区别？**',
     `## Explanation\n\n${followUpAnswer}`,
-    '## Follow-up question\n\n再举一个例子',
+    '## Follow-up question\n\n> **再举一个例子**',
     `## Explanation\n\n${exampleAnswer}`,
   ].join('\n\n---\n\n'))
   await page.screenshot({ path: 'test-results/mentor-follow-up.png', fullPage: true })
@@ -412,6 +413,14 @@ test('follow-up Shift+Enter, IME, empty and length limits respect submission rul
   await expect(page.getByRole('button', { name: 'Send follow-up' })).toBeDisabled()
   await question.press('Enter')
   expect(await page.evaluate(() => window.testRequests.length)).toBe(1)
+  const multiline = 'I will stage the current workspace changes.\nWhat does `git add` do?\n\n**literal** [text](example) <tag> \\ path'
+  await question.fill(multiline)
+  await question.press('Enter')
+  await page.getByRole('button', { name: 'Copy conversation' }).click()
+  const transcript = await page.evaluate(() => window.testClipboard)
+  expect(transcript).toContain('## Follow-up question\n\n> **I will stage the current workspace changes\\.**  \n> **What does \\`git add\\` do?**  \n>\n> **\\*\\*literal\\*\\* \\[text\\]\\(example\\) \\<tag\\> \\\\ path**')
+  expect(await page.evaluate(() => window.testRequests.at(-1).follow_up)).toBe(multiline)
+  await writeFile('test-results/follow-up-markdown.txt', transcript)
 })
 
 test('failed and cancelled follow-ups preserve valid context for retry', async ({ page }) => {
@@ -427,7 +436,7 @@ test('failed and cancelled follow-ups preserve valid context for retry', async (
     '## Source\n\ncapture',
     '## Translation\n\n捕获选中内容。',
     `## Explanation\n\n${answer}`,
-    '## Follow-up question\n\nfail',
+    '## Follow-up question\n\n> **fail**',
   ].join('\n\n---\n\n'))
   await question.fill('slow')
   await question.press('Enter')
@@ -446,7 +455,7 @@ test('failed and cancelled follow-ups preserve valid context for retry', async (
     '## Source\n\ncapture',
     '## Translation\n\n捕获选中内容。',
     `## Explanation\n\n${answer}`,
-    '## Follow-up question\n\nslow',
+    '## Follow-up question\n\n> **slow**',
     '## Partial explanation\n\n## 译文\n正在解释',
   ].join('\n\n---\n\n'))
   await question.fill('请再解释一下')

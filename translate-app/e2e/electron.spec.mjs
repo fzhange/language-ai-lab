@@ -100,7 +100,7 @@ test('native app: secure preload, HTTP translation, clipboard, hide and wake', a
       "## Source\n\nUnderstand, don't memorize.",
       '## Translation\n\n理解，而非死记。',
       '## Explanation\n\n## 译文\n理解，而非死记。\n\n## 用法与区别\n理解强调掌握含义。\n\n## 例句\nUnderstand the context.',
-      '## Follow-up question\n\n这个词和 summary 有什么区别？',
+      '## Follow-up question\n\n> **这个词和 summary 有什么区别？**',
       '## Explanation\n\ndigest 是名词，summary 更泛指摘要。',
     ].join('\n\n---\n\n'))
     await followUp.fill('long explanation')
@@ -108,7 +108,7 @@ test('native app: secure preload, HTTP translation, clipboard, hide and wake', a
     await page.getByRole('button', { name: 'Copy conversation' }).click()
     const longTranscript = await app.evaluate(({ clipboard }) => clipboard.readText())
     expect(longTranscript.length).toBeGreaterThan(100000)
-    expect(longTranscript).toBe(`${transcript}\n\n---\n\n## Follow-up question\n\nlong explanation\n\n---\n\n## Explanation\n\n${longAnswer}`)
+    expect(longTranscript).toBe(`${transcript}\n\n---\n\n## Follow-up question\n\n> **long explanation**\n\n---\n\n## Explanation\n\n${longAnswer}`)
     await page.screenshot({ path: 'test-results/translate-native.png' })
     const shortcutRegistered = await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Command+B'))
     expect(shortcutRegistered).toBe(true)
