@@ -68,6 +68,9 @@ The model runs in `generic-agent-service`, not in the desktop app.
   focus, translation, initial explanation, and every follow-up question and answer
   in order. Visible stopped/failed replies are included and marked as partial;
   unsent drafts are omitted. Copy Chinese translation still copies just the translation.
+  Follow-up questions use bold Markdown quote blocks, so they stand out when
+  pasted into My Collections or another Markdown editor. Multiline questions keep
+  their line breaks; Markdown punctuation in the question remains literal text.
 - Each mentor reply has a teal copy button at its top-right corner. It copies only
   that reply's Markdown and shows its own confirmation. Earlier replies can be
   copied while a follow-up is streaming; the new reply becomes copyable when it
