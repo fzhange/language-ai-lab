@@ -26,7 +26,6 @@ generic-agent-service/
 │   ├── highlight_buddy/      #   网页高亮阅读助手（生产在用）
 │   │   ├── __init__.py       #     包说明（文档用途）
 │   │   ├── agent.py          #     对话图谱（deepagents，thread 持久化多轮）
-│   │   ├── study.py          #     一次性任务图谱（quiz/report，无状态调用）
 │   │   ├── prompts/          #     本 Assistant 的全部 prompt
 │   │   └── tools/            #     本 Assistant 专属工具 / MCP 配置
 │
@@ -54,7 +53,6 @@ LangGraph Server 原生以 `assistant_id`（= graph id）路由，无需自建�
 ```
 客户端（浏览器扩展 / 其他应用）
   │  POST /threads/{tid}/runs/wait   {assistant_id: "highlight-buddy"}   ← 多轮对话
-  │  POST /runs/wait                 {assistant_id: "highlight-quiz"}    ← 无状态任务
   ▼
 LangGraph Server（按 langgraph.json 路由表加载并分发）
   ▼
@@ -64,7 +62,7 @@ assistants/<name>/ 的图谱工厂 → core/model.py 的模型 → LLM 代理
 新增 Assistant 的完整步骤：
 
 1. 建 `assistants/<name>/` 目录（照抄 highlight_buddy 的形状）；
-2. 写图谱工厂函数（对话型参考 `agent.py`，一次性参考 `study.py`）；
+2. 写图谱工厂函数（对话型参考 `agent.py`）；
 3. 在 `langgraph.json` 的 `graphs` 里登记 graph id → 工厂路径；
 4. `uv run langgraph dev` 起来后调一把自检。
 
@@ -73,7 +71,7 @@ assistants/<name>/ 的图谱工厂 → core/model.py 的模型 → LLM 代理
 | 形态 | 适用 | 客户端调用 | 状态 |
 |---|---|---|---|
 | 对话型（deepagents） | 追问、多轮、需要工具 | `/threads/{tid}/runs/*` | thread 由 server checkpointer 持久化 |
-| 一次性（单节点 StateGraph） | 出题、报告等单轮生成 | `/runs/wait` | 无状态 |
+| 一次性（单节点 StateGraph） | 翻译等单轮生成 | `/runs/wait` | 无状态 |
 
 选择依据：需要"记住上文"就用对话型；纯函数式生成用一次性，省掉 thread 管理。
 

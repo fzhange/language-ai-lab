@@ -8,6 +8,3 @@ LangGraph 把这张图编译成一个可以被 HTTP 调用的服务单元，叫 
                 │                      └─ 不要 → 输出回复
                 └── 状态 = messages 列表（整个对话历史）
               
-一次性图谱（assistants/highlight_buddy/study.py）：
-
-    输入 → [generate 节点] → 结束

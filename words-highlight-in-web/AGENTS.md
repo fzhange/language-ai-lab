@@ -4,7 +4,7 @@
 
 ## 目标与定位
 
-Chrome MV3 插件：在任意网页划词高亮（不修改网页 DOM），记录笔记（note）与心得（insight），数据双向同步到 Supabase，并调用 Agent 服务做 AI 复习/报告/追问。用户的学习数据（高亮、心得、AI 会话）在这里沉淀，是系统个性化的数据基础。
+Chrome MV3 插件：在任意网页划词高亮（不修改网页 DOM），记录笔记（note）与心得（insight），数据双向同步到 Supabase，并调用 Agent 服务做高亮追问。用户的学习数据（高亮、心得、AI 会话）在这里沉淀，是系统个性化的数据基础。
 
 ## 技术栈
 
@@ -18,7 +18,7 @@ Chrome MV3 插件：在任意网页划词高亮（不修改网页 DOM），记�
 |---|---|
 | `entrypoints/background.ts` | service worker：消息分发、右键菜单、定时同步、AI 代理、Supabase Auth |
 | `entrypoints/content.ts` | 内容脚本：选区高亮、笔记面板 |
-| `entrypoints/popup/` `entrypoints/options/` | 弹窗 / 管理页（全局视图、导入导出、AI 复习/报告/聊天/关联） |
+| `entrypoints/popup/` `entrypoints/options/` | 弹窗 / 管理页（全局视图、导入导出、AI 聊天/关联） |
 | `lib/sync-store.ts` | **核心存储层**：本地缓存 + 云端双向 reconciliation |
 | `lib/supabase.ts` | Supabase 客户端 + 数据访问（全量查询带 `user_id`，依赖 RLS） |
 | `lib/ai.ts` | LangGraph Server AI 客户端（`/runs/wait`、`/threads/:id/runs/stream` SSE） |
@@ -48,7 +48,7 @@ interface HighlightItem {
 
 ## 与其他仓库的关系
 
-- **调用 `generic-agent-service`**：`lib/ai.ts` 连 LangGraph Server（默认 `http://localhost:2024`，可配 baseUrl + Bearer token），使用 graph id `highlight-buddy` / `highlight-quiz` / `highlight-report`——**Agent 服务改接口需保持兼容**
+- **调用 `generic-agent-service`**：`lib/ai.ts` 连 LangGraph Server（默认 `http://localhost:2024`，可配 baseUrl + Bearer token），使用 graph id `highlight-buddy`——**Agent 服务改接口需保持兼容**
 - **数据被消费**：Supabase `whw_*` 表将被 Agent 服务（导师工具）和规划中的 `language-learning-web` 前端读取；Schema 变更需三方同步
 - **高亮内容可被 `nature-of-language` 知识库讲解**：Agent 结合笔记回答用户关于高亮句子的问题
 

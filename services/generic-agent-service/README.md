@@ -33,7 +33,7 @@ LangChain（ChatOpenAI、中间件、工具抽象）
 ```text
 core/               # 中台层：模型工厂、通用工具
 assistants/         # 插件层：一个 Assistant = 一个自包含的包
-  highlight_buddy/  #   阅读助手（agent.py 对话图谱 + study.py 一次性图谱 + prompts/ + tools/）
+  highlight_buddy/  #   阅读助手（agent.py 对话图谱 + prompts/ + tools/）
 langgraph.json      # 路由表：graph id → 图谱工厂路径
 examples/           # 可运行示例（如 thread 持久化验证）
 .env                # API keys (never commit)

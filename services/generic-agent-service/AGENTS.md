@@ -4,7 +4,7 @@
 
 ## 目标与定位
 
-英语学习系统的 **Agent 中台**：浏览器高亮助手、测验、报告与翻译能力的统一出口。架构分两层：
+英语学习系统的 **Agent 中台**：浏览器高亮助手与翻译能力的统一出口。架构分两层：
 
 - `core/`：中台层，与具体 Assistant 无关（模型工厂 `core/model.py`、LangSmith 打标 `core/tracing.py`、通用工具 `core/tools/`）
 - `assistants/`：插件层，**一个 Assistant = 一个自包含的包**（prompt、tools、图谱工厂都在包内），依赖方向单向：`assistants/* → core/*`
@@ -21,8 +21,6 @@
 | Graph ID | 工厂 | 类型 | 用途 |
 |---|---|---|---|
 | `highlight-buddy` | `assistants/highlight_buddy/agent.py:make_highlight_buddy` | deep agent（对话，SSE 流式） | 网页高亮阅读助手（生产在用，被 Chrome 插件调用） |
-| `highlight-quiz` | `assistants/highlight_buddy/study.py:make_quiz_graph` | 一次性图谱（`/runs/wait`） | 基于高亮出题 |
-| `highlight-report` | `assistants/highlight_buddy/study.py:make_report_graph` | 一次性图谱 | 学习报告 |
 | `translator` | `assistants/translator/agent.py:make_translation_graph` | 一次性图谱（`/runs/wait`） | 中英双向翻译，结构化输入 text/source_language/target_language，返回 translation；供 translate-app 使用 |
 | `translation-mentor` | `assistants/translator/mentor.py:make_translation_mentor_graph` | 无状态流式图谱（`/runs/stream`） | 译文 + 语境/词句拆解/用法差异/例句；可指定 focus 词；messages-tuple 流式、最终 explanation 为 Markdown |
 | `english-mentor` | `assistants/english_mentor/agent.py:make_english_mentor` | 无状态对话 + 工具循环（`/runs/stream`） | Web 英语导师，只读笔记检索 + MCP Apps 互动例句/练习 |
@@ -58,5 +56,5 @@ uv run langgraph dev   # 端口 2024
 
 ## 外部依赖方
 
-- `words-highlight-in-web`（Chrome 插件，`lib/ai.ts`）调用本服务的 `highlight-*` 图谱——**改接口前必须评估对插件的兼容性**
+- `words-highlight-in-web`（Chrome 插件，`lib/ai.ts`）调用本服务的 `highlight-buddy` 图谱——**改接口前必须评估对插件的兼容性**
 - `language-learning-web` 通过只读 `/notes` 接口阅读知识库；`translate-app` 调用翻译图谱。
