@@ -42,35 +42,6 @@ function extractText(msg: LgMessage | undefined): string {
   return '';
 }
 
-// 无状态调用一个 assistant，返回最后一条 AI 消息的文本
-export async function runGraph(assistantId: string, userContent: string): Promise<string> {
-  const cfg = await getAiConfig();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90000);
-  try {
-    const resp = await fetch(`${cfg.baseUrl}/runs/wait`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {})
-      },
-      body: JSON.stringify({
-        assistant_id: assistantId,
-        input: { messages: [{ role: 'user', content: userContent }] }
-      }),
-      signal: controller.signal
-    });
-    if (!resp.ok) throw new Error(`AI 服务返回 HTTP ${resp.status}`);
-    const data = (await resp.json()) as { messages?: LgMessage[] };
-    const msgs = data.messages || [];
-    const text = extractText(msgs[msgs.length - 1]);
-    if (!text) throw new Error('AI 服务未返回内容');
-    return text;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 // 连通性检查（LangGraph Server 的健康检查端点）
 export async function pingAiService(): Promise<{ ok: boolean; error?: string }> {
   const cfg = await getAiConfig();
@@ -296,14 +267,4 @@ export async function getThreadMessages(threadId: string): Promise<ChatMessage[]
     if (text) out.push({ role, text });
   }
   return out;
-}
-
-// 从模型输出中提取 JSON 对象（容忍 ```json 围栏和前后噪声）
-export function extractJson<T>(text: string): T {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const raw = fenced ? fenced[1]! : text;
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('AI 输出中没有 JSON');
-  return JSON.parse(raw.slice(start, end + 1)) as T;
 }

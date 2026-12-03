@@ -3,7 +3,7 @@ import { COLORS } from '../lib/colors';
 import { SITE_BLOCKLIST_KEY, getDisabledSites, isSiteDisabled } from '../lib/site-blocklist';
 import type { HighlightItem } from '../lib/types';
 import * as store from '../lib/sync-store';
-import { runGraph, extractJson, pingAiService, createThread, runOnThread, streamOnThread, getThreadMessages } from '../lib/ai';
+import { pingAiService, createThread, runOnThread, streamOnThread, getThreadMessages } from '../lib/ai';
 import { signIn, signUp, signOut, getAuthState, saveChatTurn, fetchChatMessages, listChatThreads } from '../lib/supabase';
 
 // Service worker：本地缓存 + Supabase 云端同步（Supabase Auth 邮箱登录）。
@@ -39,36 +39,6 @@ async function handleSyncState() {
 
 /* ----------------------- AI 代理 ----------------------- */
 // 所有 AI 请求统一从 background 发出，页面不直接持有服务地址之外的逻辑。
-
-interface QuizItem {
-  id: string;
-  exact: string;
-  note?: string;
-  insight?: string;
-  title?: string;
-}
-
-async function handleAiQuiz(items: QuizItem[]) {
-  const payload = (Array.isArray(items) ? items : []).slice(0, 12).map((h) => ({
-    id: h.id,
-    exact: h.exact,
-    note: h.note || '',
-    insight: h.insight || '',
-    title: h.title || ''
-  }));
-  if (!payload.length) return { ok: false, error: '没有可出题的高亮' };
-  const text = await runGraph('highlight-quiz', JSON.stringify({ highlights: payload }));
-  try {
-    return { ok: true, quiz: extractJson(text) };
-  } catch (e) {
-    return { ok: false, error: 'AI 出题结果解析失败：' + (e instanceof Error ? e.message : String(e)) };
-  }
-}
-
-async function handleAiReport(body: { range?: unknown; stats?: unknown; highlights?: unknown }) {
-  const text = await runGraph('highlight-report', JSON.stringify(body));
-  return { ok: true, report: text };
-}
 
 /* ----------------------- 高亮追问（thread 会话） ----------------------- */
 // highlightId → threadId 映射存本地，每条高亮一个会话，重开面板可续聊。
@@ -249,8 +219,6 @@ export default defineBackground(() => {
           case 'authSignUp': sendResponse(await signUp(msg.email, msg.password)); break;
           case 'authSignOut': sendResponse(await signOut()); break;
           case 'aiPing': sendResponse(await pingAiService()); break;
-          case 'aiQuiz': sendResponse(await handleAiQuiz(msg.items)); break;
-          case 'aiReport': sendResponse(await handleAiReport(msg)); break;
           case 'aiChat': sendResponse(await handleAiChat(msg)); break;
           case 'aiChatHistory': sendResponse(await handleAiChatHistory(msg)); break;
           case 'listChats': sendResponse(await handleListChats()); break;

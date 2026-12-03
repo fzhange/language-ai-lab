@@ -1,7 +1,6 @@
-// 周报视图：本地统计 + AI 生成周报 + Canvas 分享卡片。
+// 周报视图：本地统计 + Canvas 分享卡片。
 import type { HighlightItem } from '../../lib/types';
 import { normalizeExact } from '../../lib/review';
-import { renderMarkdown } from '../../lib/markdown';
 import type { OptionsCtx, PageCache } from './ctx';
 
 interface WeekRange {
@@ -64,16 +63,8 @@ function computeStats(items: Array<{ h: HighlightItem; page: PageCache }>): Week
   return { total: items.length, pages: pages.size, words, sentences, topTerms };
 }
 
-// 从周报正文中提取「本周金句」一节的一行文本
-function extractQuote(md: string): string {
-  const m = md.match(/##\s*本周金句\s*\n+([^\n#]+)/);
-  if (!m) return '';
-  return m[1]!.trim().replace(/^[>\-*\s]+/, '').replace(/\*\*/g, '');
-}
-
 export function renderReport(root: HTMLElement, ctx: OptionsCtx): void {
   let offset = 0;
-  let lastMarkdown = '';
 
   const draw = () => {
     const range = weekRange(offset);
@@ -110,58 +101,17 @@ export function renderReport(root: HTMLElement, ctx: OptionsCtx): void {
     const prevBtn = button('上一周', 'btn');
     const nextBtn = button('下一周', 'btn');
     nextBtn.disabled = offset === 0;
-    const genBtn = button('生成 AI 周报', 'btn primary');
-    genBtn.disabled = !items.length;
-    const cardBtn = button('生成分享卡片', 'btn');
+    const cardBtn = button('生成分享卡片', 'btn primary');
     cardBtn.disabled = !items.length;
     prevBtn.addEventListener('click', () => { offset++; draw(); });
     nextBtn.addEventListener('click', () => { if (offset > 0) { offset--; draw(); } });
-    genBtn.addEventListener('click', () => void generate(range, items, stats));
-    cardBtn.addEventListener('click', () => shareCard(range, stats, items, lastMarkdown));
+    cardBtn.addEventListener('click', () => shareCard(range, stats, items));
     btns.appendChild(prevBtn);
     btns.appendChild(nextBtn);
-    btns.appendChild(genBtn);
     btns.appendChild(cardBtn);
     panel.appendChild(btns);
     root.appendChild(panel);
 
-    const reportEl = document.createElement('div');
-    reportEl.className = 'panel report-body';
-    reportEl.id = 'reportBody';
-    reportEl.hidden = true;
-    root.appendChild(reportEl);
-  };
-
-  const generate = async (
-    range: WeekRange,
-    items: Array<{ h: HighlightItem; page: PageCache }>,
-    stats: WeekStats
-  ) => {
-    const reportEl = root.querySelector<HTMLElement>('#reportBody');
-    if (!reportEl) return;
-    reportEl.hidden = false;
-    reportEl.textContent = 'AI 正在撰写周报，请稍候…';
-
-    const resp = await ctx.send<{ ok: boolean; report?: string; error?: string }>({
-      type: 'aiReport',
-      range: { from: new Date(range.from).toISOString(), to: new Date(range.to).toISOString() },
-      stats,
-      highlights: items.slice(0, 60).map(({ h, page }) => ({
-        exact: h.exact,
-        note: h.note || '',
-        insight: h.insight || '',
-        title: page.title || h.title || '',
-        pageUrl: page.url,
-        createdAt: h.createdAt
-      }))
-    });
-
-    if (!resp || !resp.ok || !resp.report) {
-      reportEl.textContent = '生成失败：' + ((resp && resp.error) || 'AI 服务不可用，请检查上方 AI 服务设置。');
-      return;
-    }
-    lastMarkdown = resp.report;
-    reportEl.innerHTML = renderMarkdown(resp.report);
   };
 
   draw();
@@ -215,8 +165,7 @@ function wrapLines(g: CanvasRenderingContext2D, text: string, maxWidth: number):
 function shareCard(
   range: WeekRange,
   stats: WeekStats,
-  items: Array<{ h: HighlightItem; page: PageCache }>,
-  markdown: string
+  items: Array<{ h: HighlightItem; page: PageCache }>
 ) {
   const W = 800;
   const H = 1000;
@@ -265,9 +214,8 @@ function shareCard(
     g.textAlign = 'left';
   });
 
-  // 金句（优先 AI 周报提取，否则取本周第一条高亮）
-  let quote = extractQuote(markdown);
-  if (!quote && items.length) quote = items[0]!.h.exact;
+  // 金句：取本周第一条高亮
+  const quote = items.length ? items[0]!.h.exact : '';
   let y = 330;
   if (quote) {
     g.fillStyle = '#1a1a1a';
