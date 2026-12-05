@@ -21,7 +21,7 @@
 | Graph ID | 工厂 | 类型 | 用途 |
 |---|---|---|---|
 | `highlight-buddy` | `assistants/highlight_buddy/agent.py:make_highlight_buddy` | deep agent（对话，SSE 流式） | 网页高亮阅读助手（生产在用，被 Chrome 插件调用） |
-| `translator` | `assistants/translator/agent.py:make_translation_graph` | 一次性图谱（`/runs/wait`） | 中英双向翻译，结构化输入 text/source_language/target_language，返回 translation；供 translate-app 使用 |
+| `translator` | `assistants/translator/agent.py:make_translation_graph` | 一次性无状态图谱（`/runs/wait`，`checkpointer=False`） | 中英双向翻译，结构化输入 text/source_language/target_language，返回 translation；供 translate-app 使用 |
 | `translation-mentor` | `assistants/translator/mentor.py:make_translation_mentor_graph` | 无状态流式图谱（`/runs/stream`） | 译文 + 语境/词句拆解/用法差异/例句；可指定 focus 词；messages-tuple 流式、最终 explanation 为 Markdown |
 | `english-mentor` | `assistants/english_mentor/agent.py:make_english_mentor` | 无状态对话 + 工具循环（`/runs/stream`） | Web 英语导师，只读笔记检索 + MCP Apps 互动例句/练习 |
 

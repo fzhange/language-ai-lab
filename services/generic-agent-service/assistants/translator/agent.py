@@ -81,4 +81,5 @@ def make_translation_graph():
     graph.add_node("translate", translate)
     graph.add_edge(START, "translate")
     graph.add_edge("translate", END)
-    return with_trace_tags(graph.compile(name=TRANSLATOR), TRANSLATOR)
+    # One-shot translation; no persistent graph checkpoints.
+    return with_trace_tags(graph.compile(name=TRANSLATOR, checkpointer=False), TRANSLATOR)

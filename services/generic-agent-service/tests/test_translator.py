@@ -52,3 +52,6 @@ class TranslatorTests(unittest.IsolatedAsyncioTestCase):
                 await make_translation_graph().ainvoke({
                     "text": "Hello", "source_language": "en", "target_language": "zh",
                 })
+
+    def test_graph_disables_checkpointing(self):
+        self.assertIs(make_translation_graph().checkpointer, False)
