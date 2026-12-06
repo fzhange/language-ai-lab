@@ -112,6 +112,19 @@ describe('weekly collections', () => {
     expect(screen.getByRole('button', { name: new RegExp(`选择月份，当前 ${currentWeek.year} 年 ${destinationMonth} 月`) })).toBeInTheDocument()
   })
 
+  it('lists every month next to the month picker and switches directly', async () => {
+    db.period.mockResolvedValue([])
+    view()
+    await userEvent.click(screen.getByRole('button', { name: '按月' }))
+    const monthGroup = screen.getByRole('group', { name: '月份分类' })
+    expect(within(monthGroup).getAllByRole('button')).toHaveLength(12)
+    expect(within(monthGroup).getByRole('button', { name: `${currentWeek.year} 年 ${currentWeek.month} 月` })).toHaveAttribute('aria-pressed', 'true')
+    const destination = currentWeek.month === 1 ? 2 : 1
+    await userEvent.click(within(monthGroup).getByRole('button', { name: `${currentWeek.year} 年 ${destination} 月` }))
+    await waitFor(() => expect(db.period).toHaveBeenCalledWith(currentWeek.year, destination))
+    expect(within(monthGroup).getByRole('button', { name: `${currentWeek.year} 年 ${destination} 月` })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('shows every week in the month and allows drilling into a week', async () => {
     const otherWeek = monthWeeks.find((week) => week.key !== currentWeek.key)!
     const otherRow = { ...row, id: 'two', week_key: otherWeek.key, content_doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Earlier discovery' }] }] } }
@@ -197,12 +210,35 @@ describe('weekly collections', () => {
     await waitFor(() => expect(db.remove).toHaveBeenCalledWith('one', 'reader'))
   })
 
+  it('opens the editor when a collection card is double-clicked', async () => {
+    view()
+    fireEvent.doubleClick(await screen.findByLabelText('收藏预览'))
+    expect(await screen.findByRole('dialog', { name: '编辑收藏' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '收藏正文' })).toHaveValue('Agent notes\nSaved text')
+  })
+
+  it('ignores double-clicks on the actions inside a card', async () => {
+    view()
+    fireEvent.doubleClick(await screen.findByRole('button', { name: '删除收藏' }))
+    expect(screen.queryByRole('dialog', { name: '编辑收藏' })).toBeNull()
+  })
+
   it('keeps malformed stored documents inaccessible', async () => {
     db.list.mockResolvedValue([{ ...row, content_doc: { type: 'doc', content: [{ type: 'script', text: 'alert(1)' }] } }])
     view()
     expect(await screen.findByText(/内容格式无效/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '编辑收藏' })).toBeNull()
     expect(document.querySelector('script')).toBeNull()
+  })
+
+  it('renders Markdown tables that were saved as plain text', async () => {
+    const lines = ['| 义项 | 例子 | up 的作用 |', '| --- | --- | --- |', '| 向上 | look up, stand up | 原型义 |']
+    db.list.mockResolvedValue([{ ...row, id: 'table-row', content_doc: { type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) } }])
+    view()
+    const table = await screen.findByRole('table')
+    expect(within(table).getByRole('columnheader', { name: '义项' })).toBeInTheDocument()
+    expect(within(table).getByRole('cell', { name: 'look up, stand up' })).toBeInTheDocument()
+    expect(screen.queryByText('| 义项 | 例子 | up 的作用 |')).toBeNull()
   })
 
   it('renders old Markdown collections across all views and saves the same formatted document when editing', async () => {

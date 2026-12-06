@@ -10,6 +10,7 @@ export type CollectionMark =
 
 export interface CollectionNode {
   type: 'text' | 'paragraph' | 'heading' | 'codeBlock' | 'bulletList' | 'orderedList' | 'listItem' | 'blockquote' | 'horizontalRule' | 'sectionDivider' | 'summaryBlock'
+    | 'table' | 'tableRow' | 'tableCell' | 'tableHeader'
   text?: string
   marks?: CollectionMark[]
   attrs?: { level?: number; textAlign?: 'left' | 'center' | 'right' | null; start?: number; type?: null; title?: string; color?: CollectionSummaryColor; language?: string | null }
@@ -27,6 +28,8 @@ const MAX_DEPTH = 32
 const MAX_NODES = 3000
 const MAX_TEXT_LENGTH = 100000
 const MAX_DOCUMENT_WEIGHT = 500000
+const MAX_TABLE_ROWS = 200
+const MAX_TABLE_COLUMNS = 50
 const ALIGNMENT = ['left', 'center', 'right', null]
 const SIMPLE_MARKS = ['bold', 'italic', 'underline', 'strike', 'code']
 
@@ -83,12 +86,15 @@ export function parseCollectionDoc(value: unknown): CollectionDoc | null {
     weight += 80
     if (weight > MAX_DOCUMENT_WEIGHT) return null
     const kind = entry.type
-    const allowed = parent === 'doc' ? ['paragraph', 'heading', 'codeBlock', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'sectionDivider', 'summaryBlock']
+    const allowed = parent === 'doc' ? ['paragraph', 'heading', 'codeBlock', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'sectionDivider', 'summaryBlock', 'table']
       : parent === 'paragraph' || parent === 'heading' || parent === 'codeBlock' ? ['text']
-        : parent === 'bulletList' || parent === 'orderedList' ? ['listItem']
-          : parent === 'listItem' ? ['paragraph', 'heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList']
-            : parent === 'blockquote' ? ['paragraph', 'heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList']
-              : parent === 'summaryBlock' ? ['paragraph'] : []
+        : parent === 'table' ? ['tableRow']
+          : parent === 'tableRow' ? ['tableCell', 'tableHeader']
+            : parent === 'tableCell' || parent === 'tableHeader' ? ['paragraph']
+              : parent === 'bulletList' || parent === 'orderedList' ? ['listItem']
+                : parent === 'listItem' ? ['paragraph', 'heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList']
+                  : parent === 'blockquote' ? ['paragraph', 'heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList']
+                    : parent === 'summaryBlock' ? ['paragraph'] : []
     if (!allowed.includes(kind)) return null
     if (kind === 'text') {
       if (!keysAre(entry, ['type', 'text', 'marks']) || typeof entry.text !== 'string' ||
@@ -169,6 +175,9 @@ export function parseCollectionDoc(value: unknown): CollectionDoc | null {
     }
     if (['bulletList', 'orderedList', 'listItem', 'blockquote'].includes(kind) && !children.length) return null
     if (kind === 'listItem' && children[0]?.type !== 'paragraph') return null
+    if (kind === 'table' && (!children.length || children.length > MAX_TABLE_ROWS)) return null
+    if (kind === 'tableRow' && (!children.length || children.length > MAX_TABLE_COLUMNS)) return null
+    if ((kind === 'tableCell' || kind === 'tableHeader') && !children.length) return null
     return { type: kind as CollectionNode['type'], ...(attrs !== undefined ? { attrs } : {}), ...(children.length ? { content: children } : {}) }
   }
   const content: CollectionNode[] = []
@@ -185,6 +194,8 @@ export function collectionPlainText(doc: CollectionDoc): string {
     if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock') return [(node.content ?? []).map((child) => child.text ?? '').join('')]
     if (node.type === 'horizontalRule') return []
     if (node.type === 'sectionDivider') return [node.attrs?.title ?? '']
+    // 表格按行摊平，单元格之间用竖线分隔，便于纯文本检索与空内容判断。
+    if (node.type === 'table') return (node.content ?? []).map((row) => (row.content ?? []).map((cell) => (cell.content ?? []).flatMap(lines).join(' ')).join(' | '))
     return (node.content ?? []).flatMap(lines)
   }
   return doc.content.flatMap(lines).join('\n')

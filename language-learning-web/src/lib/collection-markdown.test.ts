@@ -110,4 +110,59 @@ describe('collection markdown conversion', () => {
     const plain: CollectionDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A literal sentence.' }] }] }
     expect(normalizeCollectionMarkdown(plain)).toBe(plain)
   })
+
+  it('converts Markdown tables into table nodes and back without losing cells', () => {
+    const markdown = [
+      '| 义项 | 例子 | up 的作用 |',
+      '| --- | --- | --- |',
+      '| 向上 | look up, stand up | 原型义 |',
+      '| 完成 | **eat up**, finish up | 到“完”为止 |',
+    ].join('\n')
+    const doc = markdownToCollectionDoc(markdown)
+    expect(parseCollectionDoc(doc)).toEqual(doc)
+    const table = doc.content.find((node) => node.type === 'table')!
+    expect(table.content).toHaveLength(3)
+    expect(table.content![0].content!.every((cell) => cell.type === 'tableHeader')).toBe(true)
+    expect(table.content![1].content!.every((cell) => cell.type === 'tableCell')).toBe(true)
+    const cellText = (row: number, column: number) => (table.content![row].content![column].content![0].content ?? []).map((node) => node.text).join('')
+    expect(cellText(1, 1)).toBe('look up, stand up')
+    expect(table.content![2].content![1].content![0].content![0].marks).toEqual([{ type: 'bold' }])
+    expect(collectionPlainText(doc)).toBe('义项 | 例子 | up 的作用\n向上 | look up, stand up | 原型义\n完成 | eat up, finish up | 到“完”为止')
+    expect(markdownToCollectionDoc(collectionDocToMarkdown(doc))).toEqual(doc)
+  })
+
+  it('keeps empty cells and escaped pipes when exporting tables', () => {
+    const doc: CollectionDoc = { type: 'doc', content: [{ type: 'table', content: [
+      { type: 'tableRow', content: [
+        { type: 'tableHeader', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a|b' }] }] },
+        { type: 'tableHeader', content: [{ type: 'paragraph' }] },
+      ] },
+      { type: 'tableRow', content: [
+        { type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'c' }] }] },
+        { type: 'tableCell', content: [{ type: 'paragraph' }] },
+      ] },
+    ] }] }
+    expect(collectionDocToMarkdown(doc)).toBe('| a\\|b |  |\n| --- | --- |\n| c |  |')
+    expect(markdownToCollectionDoc(collectionDocToMarkdown(doc))).toEqual(doc)
+  })
+
+  it('converts table lines left as plain paragraphs inside an otherwise rich document', () => {
+    const doc: CollectionDoc = { type: 'doc', content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: '典型义项' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '| 义项 | 例子 |' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '| --- | --- |' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '| 向上 | look up |' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '收尾说明' }] },
+    ] }
+    const normalized = normalizeCollectionMarkdown(doc)
+    expect(normalized.content.map((node) => node.type)).toEqual(['heading', 'table', 'paragraph'])
+    expect(normalized.content[1].content).toHaveLength(2)
+    expect(normalized.content[2].content![0].text).toBe('收尾说明')
+    // 不构成完整表格的竖线文本保持原样。
+    const prose: CollectionDoc = { type: 'doc', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: '| 只是符号' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: '普通句子' }] },
+    ] }
+    expect(normalizeCollectionMarkdown(prose)).toBe(prose)
+  })
 })

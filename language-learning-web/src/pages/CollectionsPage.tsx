@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Bookmark, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Inbox, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Dialog, Popover } from 'radix-ui'
@@ -64,6 +64,23 @@ function previewNode(node: CollectionNode, key: number): ReactNode {
     case 'orderedList': return <ol key={key} start={node.attrs?.start} className="my-2 list-decimal space-y-1 pl-6">{children}</ol>
     case 'listItem': return <li key={key} className="pl-0.5">{children}</li>
     case 'horizontalRule': return <hr key={key} className="my-6 border-0 border-t border-border" />
+    case 'table': {
+      const rows = node.content ?? []
+      return <div key={key} className="my-4 overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <tbody>
+            {rows.map((row, rowIndex) => <tr key={rowIndex}>
+              {(row.content ?? []).map((cell, cellIndex) => {
+                const cellClass = 'border border-border px-3 py-2 align-top leading-6'
+                return cell.type === 'tableHeader'
+                  ? <th key={cellIndex} scope="col" className={`${cellClass} bg-secondary/70 text-left font-semibold text-foreground`}>{(cell.content ?? []).map(previewNode)}</th>
+                  : <td key={cellIndex} className={cellClass}>{(cell.content ?? []).map(previewNode)}</td>
+              })}
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
+    }
     case 'sectionDivider': return <div key={key} className="my-6 flex items-center gap-3"><span className="shrink-0 text-sm font-semibold text-primary">{node.attrs?.title}</span><span className="h-px flex-1 bg-border" /></div>
     case 'summaryBlock': return <aside key={key} className={`my-5 space-y-2 border-l-4 px-4 py-3 ${summaryColors[node.attrs?.color ?? 'blue']}`}>{children}</aside>
     default: return null
@@ -331,11 +348,17 @@ function CollectionsView({ user }: { user: User }) {
     }
   }
 
+  // 双击收藏卡片进入编辑；卡片内的按钮、链接与表单控件保留自己的交互，不触发编辑。
+  function startEditFromCard(event: ReactMouseEvent<HTMLDivElement>, row: CollectionRow) {
+    if (pending || (event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"]')) return
+    startEdit(row)
+  }
+
   function renderCollectionRows(items: CollectionRow[]) {
     return <ul aria-label="收藏列表" className="flex flex-col gap-4">
       {items.map((row) => {
         const doc = parseCollectionDoc(row.content_doc)
-        return <li key={row.id}><Card className="gap-5 rounded-lg p-5 shadow-sm sm:p-6">{doc ? <Preview doc={normalizeCollectionMarkdown(doc)} /> : <p role="status" className="text-sm text-destructive">内容格式无效，暂时无法预览或编辑。</p>}<div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><time dateTime={row.created_at} className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString('zh-CN')}</time><div className="flex gap-2">{doc && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => startEdit(row)} aria-label="编辑收藏"><Pencil />编辑</Button>}{confirmId === row.id ? <><Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmId(null)}>取消删除</Button><Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => void remove()}>确认删除</Button></> : <Button type="button" size="icon-sm" variant="ghost" disabled={pending} onClick={() => { setConfirmId(row.id); setActionError('') }} aria-label="删除收藏"><Trash2 /></Button>}</div></div></Card></li>
+        return <li key={row.id}><Card onDoubleClick={doc ? (event) => startEditFromCard(event, row) : undefined} title={doc ? '双击编辑' : undefined} className="gap-5 rounded-lg p-5 shadow-sm sm:p-6">{doc ? <Preview doc={normalizeCollectionMarkdown(doc)} /> : <p role="status" className="text-sm text-destructive">内容格式无效，暂时无法预览或编辑。</p>}<div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><time dateTime={row.created_at} className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString('zh-CN')}</time><div className="flex gap-2">{doc && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => startEdit(row)} aria-label="编辑收藏"><Pencil />编辑</Button>}{confirmId === row.id ? <><Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmId(null)}>取消删除</Button><Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => void remove()}>确认删除</Button></> : <Button type="button" size="icon-sm" variant="ghost" disabled={pending} onClick={() => { setConfirmId(row.id); setActionError('') }} aria-label="删除收藏"><Trash2 /></Button>}</div></div></Card></li>
       })}
     </ul>
   }
@@ -386,6 +409,13 @@ function CollectionsView({ user }: { user: User }) {
           </Popover.Root>
           <Button type="button" variant="ghost" size="icon-sm" aria-label="下个月" onClick={() => changeMonth(1)}><ChevronRight /></Button>
         </div>}
+        {viewMode === 'month' && <div role="group" aria-label="月份分类" className="flex min-w-full flex-1 gap-1.5 overflow-x-auto pb-1 sm:min-w-0">
+          {MONTH_NAMES.map((name, index) => {
+            const value = index + 1
+            const selected = value === month
+            return <button key={name} type="button" aria-pressed={selected} aria-label={`${year} 年 ${name}`} onClick={() => chooseMonth(year, value)} className={`flex h-16 min-w-10 flex-1 items-center justify-center rounded-md border px-1 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 sm:text-sm ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>{name}</button>
+          })}
+        </div>}
         {viewMode === 'week' && <>
         <div className="flex min-w-full flex-1 gap-2 overflow-x-auto pb-1 sm:min-w-0">
           {weeks.map((week) => {
@@ -415,7 +445,10 @@ function CollectionsView({ user }: { user: User }) {
           }} className="fixed top-1/2 left-1/2 z-50 flex h-[85vh] w-[90vw] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7">
             <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
               <div className="space-y-1"><Dialog.Title className="text-xl font-semibold text-slate-900">{editing?.id ? '编辑收藏' : '记录新发现'}</Dialog.Title><Dialog.Description className="text-sm leading-relaxed text-muted-foreground">粘贴 Markdown 会保留标题、列表与加粗；也可选中词句后使用上方色板。</Dialog.Description></div>
-              {editing && <label className="grid gap-1 text-xs text-muted-foreground">周分类<select aria-label="周分类" value={editing.weekKey ?? ''} disabled={pending} onChange={(event) => setEditing((current) => current ? { ...current, weekKey: event.target.value || null } : current)} className="h-9 rounded-md border bg-white px-3 text-sm text-slate-900"><option value="">未分类</option>{editorWeeks.map((week) => <option key={week.key} value={week.key}>{week.key} · {formatCollectionWeekRange(week)}</option>)}</select></label>}
+              {editing && <label className="grid gap-1 text-xs text-muted-foreground">周分类<span className="relative inline-flex items-center">
+                <select aria-label="周分类" value={editing.weekKey ?? ''} disabled={pending} onChange={(event) => setEditing((current) => current ? { ...current, weekKey: event.target.value || null } : current)} className="h-9 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 transition-colors hover:border-slate-300 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 disabled:cursor-default disabled:opacity-60"><option value="">未分类</option>{editorWeeks.map((week) => <option key={week.key} value={week.key}>{week.key} · {formatCollectionWeekRange(week)}</option>)}</select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 size-4 text-slate-500" />
+              </span></label>}
             </div>
             {editing && <CollectionEditor key={editing.session} initialDoc={editing.initialDoc} disabled={pending} onChange={(doc) => { setInvalidDraft(!doc); setDraft(doc ? { doc, text: collectionPlainText(doc) } : null) }} />}
             {editing && invalidDraft && <p role="alert" className="shrink-0 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">内容格式无效或超出长度限制，请调整后再保存。</p>}

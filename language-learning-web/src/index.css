@@ -65,3 +65,22 @@
   body { @apply bg-background text-foreground font-sans antialiased; }
   button:not(:disabled) { cursor: pointer; }
 }
+
+@layer components {
+  /* Markdown <details> 折叠块：卡片式呈现，summary 可点击展开 */
+  .prose details {
+    @apply my-4 rounded-lg border border-border bg-muted/30;
+  }
+  .prose details > summary {
+    @apply cursor-pointer select-none rounded-lg px-4 py-2 font-semibold text-foreground transition-colors;
+  }
+  .prose details > summary:hover {
+    @apply bg-accent/60;
+  }
+  .prose details[open] > summary {
+    @apply rounded-b-none border-b border-border;
+  }
+  .prose details > :not(summary) {
+    @apply px-4;
+  }
+}

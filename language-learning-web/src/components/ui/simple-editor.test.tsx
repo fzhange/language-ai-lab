@@ -34,9 +34,35 @@ describe('shared simple editor', () => {
     expect(screen.getByRole('button', { name: '文字颜色 靛蓝' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '背景颜色 暖黄' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '背景颜色 白色' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: /图片|表格|AI/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /图片|AI/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '插入表格' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '复用文本编辑器' })).toBeInTheDocument()
     expect(screen.getByText('写一些文字…')).toBeInTheDocument()
+  })
+
+  it('renders and keeps Markdown-shaped tables editable', () => {
+    const onChange = vi.fn()
+    const cell = (text: string, header = false) => ({ type: header ? 'tableHeader' : 'tableCell', content: [{ type: 'paragraph', ...(text ? { content: [{ type: 'text', text }] } : {}) }] })
+    const table = { type: 'table', content: [
+      { type: 'tableRow', content: [cell('义项', true), cell('例子', true)] },
+      { type: 'tableRow', content: [cell('向上'), cell('look up')] },
+    ] }
+    render(<SimpleEditor {...props} initialContent={{ type: 'doc', content: [table] }} onChange={onChange} />)
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: '义项' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'look up' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('cell', { name: '向上' }))
+    expect(screen.getByRole('textbox', { name: '复用文本编辑器' })).toContainElement(screen.getByRole('table'))
+  })
+
+  it('inserts a 3×3 table with a header row from the toolbar', () => {
+    const onChange = vi.fn()
+    render(<SimpleEditor {...props} onChange={onChange} />)
+    fireEvent.click(screen.getByRole('button', { name: '插入表格' }))
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getAllByRole('columnheader')).toHaveLength(3)
+    expect(screen.getAllByRole('cell')).toHaveLength(6)
+    expect(parseCollectionDoc(onChange.mock.lastCall?.[0])).not.toBeNull()
   })
 
   it('applies heading, quote and lists with real toolbar controls', async () => {

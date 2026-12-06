@@ -228,6 +228,26 @@ describe('collection document', () => {
     expect(parseCollectionDoc({ type: 'doc', content: [{ type: 'paragraph', content }] })).toBeNull()
   })
 
+  it('accepts Markdown-shaped tables and rejects malformed ones', () => {
+    const paragraph = (text: string): CollectionNode => ({ type: 'paragraph', content: [{ type: 'text', text }] })
+    const cell = (text: string, header = false): CollectionNode => ({ type: header ? 'tableHeader' : 'tableCell', content: [paragraph(text)] })
+    const table: CollectionNode = { type: 'table', content: [
+      { type: 'tableRow', content: [cell('义项', true), cell('例子', true)] },
+      { type: 'tableRow', content: [cell('向上'), cell('look up')] },
+    ] }
+    expect(parseCollectionDoc({ type: 'doc', content: [table] })).toEqual({ type: 'doc', content: [table] })
+    expect(collectionPlainText({ type: 'doc', content: [table] })).toBe('义项 | 例子\n向上 | look up')
+    for (const bad of [
+      { type: 'table', content: [] },
+      { type: 'table', content: [{ type: 'tableRow', content: [] }] },
+      { type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'nested' }] }] }] }] },
+      { type: 'table', content: [{ type: 'tableRow', attrs: { colspan: 2 }, content: [cell('a')] }] },
+      { type: 'table', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'loose text' }] }] },
+      { type: 'tableRow', content: [cell('a')] },
+      { type: 'paragraph', content: [cell('a')] },
+    ]) expect(parseCollectionDoc({ type: 'doc', content: [bad] })).toBeNull()
+  })
+
   it('allows empty drafts but not unexpected shapes or formatting', () => {
     expect(parseCollectionDoc({ type: 'doc', content: [{ type: 'paragraph' }] })).not.toBeNull()
     for (const bad of [

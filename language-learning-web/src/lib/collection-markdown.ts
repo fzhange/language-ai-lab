@@ -43,6 +43,25 @@ function listItemToMarkdown(item: CollectionNode, marker: string): string[] {
     ...rest.flatMap((child) => blockToMarkdown(child).flatMap((line) => line.split('\n').map((part) => `${indent}${part}`)))]
 }
 
+function tableCellToMarkdown(cell: CollectionNode): string {
+  const text = (cell.content ?? []).map((block) => inlineToMarkdown(block.content ?? []).replace(/\r?\n/g, ' ')).filter(Boolean).join(' ')
+  // GFM 表格用竖线分列，单元格内的竖线必须转义，否则列会被拆开。
+  return text.replace(/\|/g, '\\|')
+}
+
+function tableToMarkdown(node: CollectionNode): string[] {
+  const rows = node.content ?? []
+  const first = rows[0]
+  const cellsOf = (row?: CollectionNode) => (row?.content ?? []).map(tableCellToMarkdown)
+  // GFM 必须有表头行；文档首行不是表头时补一行空表头，保证读回来的列数不变。
+  const hasHeader = Boolean(first?.content?.length) && (first?.content ?? []).every((cell) => cell.type === 'tableHeader')
+  const header = cellsOf(first)
+  const head = hasHeader ? header : header.map(() => '')
+  const body = (hasHeader ? rows.slice(1) : rows).map(cellsOf)
+  const line = (values: string[]) => `| ${values.join(' | ')} |`
+  return [line(head), line(head.map(() => '---')), ...body.map(line)]
+}
+
 function blockToMarkdown(node: CollectionNode): string[] {
   switch (node.type) {
     case 'paragraph': return [inlineToMarkdown(node.content ?? [])]
@@ -55,6 +74,7 @@ function blockToMarkdown(node: CollectionNode): string[] {
       return (node.content ?? []).flatMap((item) => { const lines = listItemToMarkdown(item, `${n}.`); n += 1; return lines })
     }
     case 'horizontalRule': return ['---']
+    case 'table': return tableToMarkdown(node)
     case 'sectionDivider': return [`## ${node.attrs?.title ?? ''}`]
     case 'summaryBlock': return ['> **小结**', ...(node.content ?? []).flatMap((child) => blockToMarkdown(child).map((line) => `> ${line}`))]
     default: return []
@@ -103,6 +123,14 @@ export function markdownToCollectionDoc(markdown: string): CollectionDoc {
       case 'heading': return [{ type: 'heading', attrs: { level: Math.min(node.depth, 3) }, content: inline(node.children) }]
       case 'code': return [{ type: 'codeBlock', attrs: { language: node.lang ?? null }, ...(node.value ? { content: textNode(node.value) } : {}) }]
       case 'thematicBreak': return [{ type: 'horizontalRule' }]
+      // GFM 表格的第一行固定是表头；remark-gfm 的单元格节点统一是 tableCell，按行位置判断。
+      case 'table': return [{ type: 'table', content: node.children.map((row, rowIndex) => ({
+        type: 'tableRow',
+        content: row.children.map((cell) => ({
+          type: rowIndex === 0 ? 'tableHeader' : 'tableCell',
+          content: [{ type: 'paragraph', ...(cell.children.length ? { content: inline(cell.children) } : {}) }],
+        })),
+      })) }]
       case 'blockquote': return [{ type: 'blockquote', content: node.children.flatMap((child) => block(child, depth + 1)) }]
       case 'list': return [{ type: node.ordered ? 'orderedList' : 'bulletList',
         ...(node.ordered && node.start !== 1 ? { attrs: { start: node.start ?? 1 } } : {}),
@@ -130,8 +158,30 @@ export function markdownToCollectionDoc(markdown: string): CollectionDoc {
 
 /** Normalize Markdown saved by the old plain-text paste path for both reading and editing. */
 export function normalizeCollectionMarkdown(doc: CollectionDoc): CollectionDoc {
-  if (!doc.content.every((node) => node.type === 'paragraph' && !node.attrs?.textAlign &&
-    (node.content ?? []).every((child) => !child.marks?.length))) return doc
+  const plainLine = (node: CollectionNode): string | null => node.type === 'paragraph' && !node.attrs?.textAlign &&
+    (node.content ?? []).every((child) => !child.marks?.length) ? (node.content ?? []).map((child) => child.text ?? '').join('') : null
+  if (!doc.content.every((node) => plainLine(node) !== null)) {
+    // 旧数据里也可能只有表格是纯文本（其余内容已被富文本化），单独把连续的表格行合并成表格节点。
+    const content: CollectionNode[] = []
+    let changed = false
+    for (let index = 0; index < doc.content.length; index += 1) {
+      const line = plainLine(doc.content[index])
+      if (line === null || !line.trimStart().startsWith('|')) { content.push(doc.content[index]); continue }
+      const run: string[] = []
+      let end = index
+      while (end < doc.content.length) {
+        const next = plainLine(doc.content[end])
+        if (next === null || !next.trimStart().startsWith('|')) break
+        run.push(next)
+        end += 1
+      }
+      const parsed = run.length > 1 ? parseCollectionDoc(markdownToCollectionDoc(run.join('\n'))) : null
+      const table = parsed?.content.length === 1 ? parsed.content[0] : null
+      if (table?.type === 'table') { content.push(table); changed = true; index = end - 1 }
+      else content.push(doc.content[index])
+    }
+    return changed ? { type: 'doc', content } : doc
+  }
   const converted = parseCollectionDoc(markdownToCollectionDoc(collectionPlainText(doc)))
   const hasMarkdown = (node: CollectionNode): boolean => (node.type !== 'paragraph' && node.type !== 'text') ||
     Boolean(node.marks?.length) || Boolean(node.content?.some(hasMarkdown))

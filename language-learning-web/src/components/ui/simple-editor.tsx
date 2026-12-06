@@ -17,9 +17,9 @@ import Link from '@tiptap/extension-link'
 import TextAlign from '@tiptap/extension-text-align'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
 import { PaletteHighlight } from './palette-highlight'
-import { CollectionHorizontalRule, CollectionSectionDivider, CollectionSummaryBlock } from './collection-blocks'
+import { CollectionHorizontalRule, CollectionSectionDivider, CollectionSummaryBlock, CollectionTable, CollectionTableCell, CollectionTableHeader, CollectionTableRow } from './collection-blocks'
 import { UndoRedo } from '@tiptap/extensions'
-import { AlignCenter, AlignLeft, AlignRight, Bold as BoldIcon, Check, Eraser, Italic as ItalicIcon, Link2, List, ListOrdered, Minus, PanelTop, Quote, Redo2, Strikethrough, TextCursorInput, Underline as UnderlineIcon, Undo2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Bold as BoldIcon, Check, Eraser, Italic as ItalicIcon, Link2, List, ListOrdered, Minus, PanelTop, Quote, Redo2, Strikethrough, Table as TableIcon, TextCursorInput, Underline as UnderlineIcon, Undo2 } from 'lucide-react'
 import { COLLECTION_SUMMARY_COLORS, parseCollectionDoc, parseSafeCollectionUrl, type CollectionSummaryColor } from '../../lib/collection-document'
 import { normalizeCollectionMarkdown } from '../../lib/collection-markdown'
 
@@ -44,6 +44,7 @@ const extensions = [
   TextAlign.configure({ types: ['paragraph', 'heading'], alignments: ['left', 'center', 'right'] }),
   TextStyle, Color, PaletteHighlight, UndoRedo,
   CollectionHorizontalRule, CollectionSectionDivider, CollectionSummaryBlock,
+  CollectionTable, CollectionTableRow, CollectionTableCell, CollectionTableHeader,
 ]
 const toolbarButton = 'flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40'
 const summaryColors: Record<CollectionSummaryColor, { name: string; swatch: string }> = {
@@ -162,6 +163,15 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
     editor?.chain().focus().insertContent([{ type: 'horizontalRule' }, { type: 'paragraph' }]).run()
   }
 
+  function insertTable() {
+    // 3×3 带表头，结构对应 Markdown GFM 表格。
+    const rows = [0, 1, 2].map((rowIndex) => ({
+      type: 'tableRow',
+      content: [0, 1, 2].map(() => ({ type: rowIndex === 0 ? 'tableHeader' : 'tableCell', content: [{ type: 'paragraph' }] })),
+    }))
+    editor?.chain().focus().insertContent([{ type: 'table', content: rows }, { type: 'paragraph' }]).run()
+  }
+
   function openSectionEditor() {
     setSectionTitle(state?.sectionDivider ? state.sectionTitle ?? '' : '')
     setSectionError('')
@@ -233,6 +243,7 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
             <button type="button" title="插入分隔线" aria-label="插入分隔线" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={insertDivider} className={`${toolbarButton} w-auto gap-1.5 px-2.5 text-xs`}><Minus className="size-4" />分隔线</button>
             <button type="button" title={state?.sectionDivider ? '编辑分节标题' : '插入带标题分节'} aria-label={state?.sectionDivider ? '编辑分节标题' : '插入带标题分节'} aria-pressed={Boolean(state?.sectionDivider)} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={openSectionEditor} className={`${toolbarButton} w-auto gap-1.5 px-2.5 text-xs ${state?.sectionDivider ? 'bg-indigo-50 text-primary' : ''}`}><TextCursorInput className="size-4" />分节</button>
             <button type="button" title="插入小结区块" aria-label="插入小结区块" aria-pressed={Boolean(state?.summaryBlock)} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={insertSummaryBlock} className={`${toolbarButton} w-auto gap-1.5 px-2.5 text-xs ${state?.summaryBlock ? 'bg-indigo-50 text-primary' : ''}`}><PanelTop className="size-4" />小结</button>
+            <button type="button" title="插入表格" aria-label="插入表格" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={insertTable} className={`${toolbarButton} w-auto gap-1.5 px-2.5 text-xs`}><TableIcon className="size-4" />表格</button>
           </div>
           {state?.summaryBlock && <>
             <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
@@ -295,7 +306,7 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
       </form>}
       <div className="relative flex min-h-0 flex-1 flex-col bg-white">
         {state?.empty && <span className="pointer-events-none absolute left-5 top-4 text-lg leading-8 text-slate-400">{placeholder}</span>}
-        <EditorContent editor={editor} className="min-h-0 flex-1 overflow-y-auto text-lg leading-8 text-slate-800 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/50 [&_blockquote]:pl-4 [&_blockquote]:text-slate-600 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-accent [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-primary [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:leading-6 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit [&_pre_code]:text-slate-100 [&_hr[data-collection-divider]]:my-6 [&_hr[data-collection-divider]]:border-0 [&_hr[data-collection-divider]]:border-t [&_hr[data-collection-divider]]:border-slate-300 [&_div[data-collection-section]]:my-6 [&_div[data-collection-section]]:flex [&_div[data-collection-section]]:items-center [&_div[data-collection-section]]:gap-3 [&_div[data-collection-section]]:text-sm [&_div[data-collection-section]]:font-semibold [&_div[data-collection-section]]:text-primary [&_div[data-collection-section]]:after:h-px [&_div[data-collection-section]]:after:flex-1 [&_div[data-collection-section]]:after:bg-slate-300 [&_aside[data-collection-summary]]:my-5 [&_aside[data-collection-summary]]:border-l-4 [&_aside[data-collection-summary]]:px-4 [&_aside[data-collection-summary]]:py-3 [&_aside[data-color=blue]]:border-blue-500 [&_aside[data-color=blue]]:bg-blue-50 [&_aside[data-color=green]]:border-emerald-500 [&_aside[data-color=green]]:bg-emerald-50 [&_aside[data-color=yellow]]:border-amber-500 [&_aside[data-color=yellow]]:bg-amber-50 [&_aside[data-color=rose]]:border-rose-500 [&_aside[data-color=rose]]:bg-rose-50" />
+        <EditorContent editor={editor} className="min-h-0 flex-1 overflow-y-auto text-lg leading-8 text-slate-800 [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-base [&_th]:border [&_th]:border-slate-200 [&_th]:bg-slate-50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_td]:leading-7 [&_th_p]:my-0 [&_td_p]:my-0 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/50 [&_blockquote]:pl-4 [&_blockquote]:text-slate-600 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-accent [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-primary [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:leading-6 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit [&_pre_code]:text-slate-100 [&_hr[data-collection-divider]]:my-6 [&_hr[data-collection-divider]]:border-0 [&_hr[data-collection-divider]]:border-t [&_hr[data-collection-divider]]:border-slate-300 [&_div[data-collection-section]]:my-6 [&_div[data-collection-section]]:flex [&_div[data-collection-section]]:items-center [&_div[data-collection-section]]:gap-3 [&_div[data-collection-section]]:text-sm [&_div[data-collection-section]]:font-semibold [&_div[data-collection-section]]:text-primary [&_div[data-collection-section]]:after:h-px [&_div[data-collection-section]]:after:flex-1 [&_div[data-collection-section]]:after:bg-slate-300 [&_aside[data-collection-summary]]:my-5 [&_aside[data-collection-summary]]:border-l-4 [&_aside[data-collection-summary]]:px-4 [&_aside[data-collection-summary]]:py-3 [&_aside[data-color=blue]]:border-blue-500 [&_aside[data-color=blue]]:bg-blue-50 [&_aside[data-color=green]]:border-emerald-500 [&_aside[data-color=green]]:bg-emerald-50 [&_aside[data-color=yellow]]:border-amber-500 [&_aside[data-color=yellow]]:bg-amber-50 [&_aside[data-color=rose]]:border-rose-500 [&_aside[data-color=rose]]:bg-rose-50" />
       </div>
     </div>
   )

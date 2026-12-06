@@ -2,6 +2,8 @@
 
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import rehypeRaw from 'rehype-raw'
+import rehypeSanitize from 'rehype-sanitize'
 
 export function MarkdownView({ children, compact = false }: { children: string; compact?: boolean }) {
   return (
@@ -26,7 +28,7 @@ export function MarkdownView({ children, compact = false }: { children: string; 
         'prose-hr:my-4',
       ].join(' ')}
     >
-      <Markdown remarkPlugins={[remarkGfm]}>{children}</Markdown>
+      <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw, rehypeSanitize]}>{children}</Markdown>
     </div>
   )
 }
