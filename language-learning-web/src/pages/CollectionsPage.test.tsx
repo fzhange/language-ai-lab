@@ -210,19 +210,6 @@ describe('weekly collections', () => {
     await waitFor(() => expect(db.remove).toHaveBeenCalledWith('one', 'reader'))
   })
 
-  it('opens the editor when a collection card is double-clicked', async () => {
-    view()
-    fireEvent.doubleClick(await screen.findByLabelText('收藏预览'))
-    expect(await screen.findByRole('dialog', { name: '编辑收藏' })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: '收藏正文' })).toHaveValue('Agent notes\nSaved text')
-  })
-
-  it('ignores double-clicks on the actions inside a card', async () => {
-    view()
-    fireEvent.doubleClick(await screen.findByRole('button', { name: '删除收藏' }))
-    expect(screen.queryByRole('dialog', { name: '编辑收藏' })).toBeNull()
-  })
-
   it('keeps malformed stored documents inaccessible', async () => {
     db.list.mockResolvedValue([{ ...row, content_doc: { type: 'doc', content: [{ type: 'script', text: 'alert(1)' }] } }])
     view()

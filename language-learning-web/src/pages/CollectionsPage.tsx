@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Bookmark, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Inbox, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Dialog, Popover } from 'radix-ui'
@@ -348,17 +348,11 @@ function CollectionsView({ user }: { user: User }) {
     }
   }
 
-  // 双击收藏卡片进入编辑；卡片内的按钮、链接与表单控件保留自己的交互，不触发编辑。
-  function startEditFromCard(event: ReactMouseEvent<HTMLDivElement>, row: CollectionRow) {
-    if (pending || (event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"]')) return
-    startEdit(row)
-  }
-
   function renderCollectionRows(items: CollectionRow[]) {
     return <ul aria-label="收藏列表" className="flex flex-col gap-4">
       {items.map((row) => {
         const doc = parseCollectionDoc(row.content_doc)
-        return <li key={row.id}><Card onDoubleClick={doc ? (event) => startEditFromCard(event, row) : undefined} title={doc ? '双击编辑' : undefined} className="gap-5 rounded-lg p-5 shadow-sm sm:p-6">{doc ? <Preview doc={normalizeCollectionMarkdown(doc)} /> : <p role="status" className="text-sm text-destructive">内容格式无效，暂时无法预览或编辑。</p>}<div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><time dateTime={row.created_at} className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString('zh-CN')}</time><div className="flex gap-2">{doc && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => startEdit(row)} aria-label="编辑收藏"><Pencil />编辑</Button>}{confirmId === row.id ? <><Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmId(null)}>取消删除</Button><Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => void remove()}>确认删除</Button></> : <Button type="button" size="icon-sm" variant="ghost" disabled={pending} onClick={() => { setConfirmId(row.id); setActionError('') }} aria-label="删除收藏"><Trash2 /></Button>}</div></div></Card></li>
+        return <li key={row.id}><Card className="gap-5 rounded-lg p-5 shadow-sm sm:p-6">{doc ? <Preview doc={normalizeCollectionMarkdown(doc)} /> : <p role="status" className="text-sm text-destructive">内容格式无效，暂时无法预览或编辑。</p>}<div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><time dateTime={row.created_at} className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString('zh-CN')}</time><div className="flex gap-2">{doc && <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => startEdit(row)} aria-label="编辑收藏"><Pencil />编辑</Button>}{confirmId === row.id ? <><Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmId(null)}>取消删除</Button><Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => void remove()}>确认删除</Button></> : <Button type="button" size="icon-sm" variant="ghost" disabled={pending} onClick={() => { setConfirmId(row.id); setActionError('') }} aria-label="删除收藏"><Trash2 /></Button>}</div></div></Card></li>
       })}
     </ul>
   }
