@@ -1,1 +1,1 @@
-"""English mentor with interactive MCP teaching tools."""
+"""Imagery language assistant grounded in local notes."""

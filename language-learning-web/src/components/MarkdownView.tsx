@@ -5,11 +5,12 @@ import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 
-export function MarkdownView({ children, compact = false }: { children: string; compact?: boolean }) {
+export function MarkdownView({ children, compact = false, large = false }: { children: string; compact?: boolean; large?: boolean }) {
   return (
     <div
       className={[
         'prose prose-neutral max-w-none leading-relaxed text-foreground',
+        large && 'prose-lg',
         'prose-headings:font-semibold prose-headings:text-foreground',
         compact
           ? 'inline !text-base prose-headings:my-1 prose-p:my-0 prose-p:text-foreground prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-li:text-foreground [&>p:first-child]:inline'

@@ -16,7 +16,7 @@ const NAV_ITEMS = [
   { to: '/notes', label: '知识库笔记', description: '整理知识，建立语言直觉', icon: BookOpenText, end: false },
   { to: '/highlights', label: '我的高亮', description: '从你的阅读中发现新知', icon: Highlighter, end: false },
   { to: '/collections', label: '我的收藏', description: '留住好词好句，标出灵感', icon: Bookmark, end: false },
-  { to: '/mentor', label: '英语导师', description: '从语境与例句中，真正理解英语', icon: MessageCircle, end: false },
+  { to: '/mentor', label: '意境', description: '通过意境，真正理解英语', icon: MessageCircle, end: false },
 ]
 
 function Shell() {
@@ -101,7 +101,7 @@ function Shell() {
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/highlights" element={<HighlightsPage />} />
             <Route path="/collections" element={<CollectionsPage />} />
-            <Route path="/mentor" element={<Suspense fallback={<p role="status" className="p-6 text-muted-foreground">正在准备英语导师…</p>}><MentorPage /></Suspense>} />
+            <Route path="/mentor" element={<Suspense fallback={<p role="status" className="p-6 text-muted-foreground">正在准备意境…</p>}><MentorPage /></Suspense>} />
           </Routes>
         </div>
       </main>

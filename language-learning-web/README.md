@@ -19,10 +19,7 @@ Vite + React 19 + TypeScript + Tailwind CSS v4+ Supabase。
 更多架构与开发约定见 [AGENTS.md](./AGENTS.md) 与工作区总览 `../AGENTS.md`。
 
 首页默认打开知识库笔记；高亮与收藏沿用浏览器插件的 Supabase 账号。
-# English mentor
+# Imagery
 
-The `/mentor` page uses the native LangGraph `english-mentor` graph and hosts
-interactive MCP teaching cards. Run `services/mcp-app-service` on port 3001
-alongside the Agent service and this Vite app. Setup, environment variables,
-protocol details, and deployment configuration are documented in
-[the teaching service README](../services/mcp-app-service/README.md).
+The `/mentor` page uses the native LangGraph `english-mentor` graph for text
+conversation grounded in the local language notes.

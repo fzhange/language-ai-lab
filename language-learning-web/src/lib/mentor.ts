@@ -63,7 +63,6 @@ export async function readEventStream(response: Response, onEvent: (event: strin
 
 export async function askMentor(options: {
   messages: MentorMessage[]
-  context: Record<string, unknown>[]
   userId?: string
   accessToken: string | null
   signal: AbortSignal
@@ -77,7 +76,7 @@ export async function askMentor(options: {
     headers: { 'Content-Type': 'application/json', ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}) },
     body: JSON.stringify({
       assistant_id: 'english-mentor',
-      input: { messages: options.messages, lesson_context: options.context },
+      input: { messages: options.messages },
       config: { configurable: options.userId ? { user_id: options.userId } : {}, recursion_limit: 12 },
       stream_mode: ['messages-tuple', 'values'], on_completion: 'delete', on_disconnect: 'cancel',
     }),

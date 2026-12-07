@@ -33,7 +33,6 @@
 | 仓库 | 角色 | 职责 | 变更策略 |
 |---|---|---|---|
 | `services/generic-agent-service/` | **Agent 中台** | 插件高亮助手、测验、报告、翻译与译文讲解。插件式 `assistants/` 架构 | 按功能扩展 |
-| `services/mcp-app-service/` | **互动教学工具** | MCP Apps 例句对比、理解练习及独立 origin 的 UI sandbox；由英语导师调用 | 按教学功能扩展 |
 | `nature-of-language-knowledge-base/` | **知识库内容源** | 语言学习 MD 笔记（语法/词汇/雅思），由只读 HTTP 接口提供 | **不改动**，仅被读取 |
 | `words-highlight-in-web/` | **用户数据生产端** | Chrome 插件：网页高亮 + 笔记/心得，数据双向同步到 Supabase | **不改动**，仅消费其数据 |
 | `language-learning-web/` | **用户前端** | React Web 应用，连 LangGraph Server + Supabase | 已接入笔记、高亮与收藏 |
@@ -44,11 +43,11 @@
 1. **Agent 服务即 LangGraph Server**：HTTP 层是 LangGraph Server 原生 API（REST + SSE 流式），按 `langgraph.json` 中的 graph id 路由；插件与翻译客户端调用对应图谱；Web 知识库使用只读 `/notes` 接口。
 2. **用户身份与数据**：Supabase 项目为唯一用户数据源（表前缀 `whw_`），RLS 按 `user_id` 隔离。Agent 服务端查询时，`user_id` 必须来自 run 的 `config.configurable`（前端注入），**不可信对话文本中的 user_id**。
 3. **知识库只读**：服务对 `nature-of-language-knowledge-base` 仅提供只读访问，禁止在服务端使用可写的 Filesystem/Shell Backend。
-4. **密钥管理**：所有密钥（模型、Supabase service role、MCP token）仅经环境变量注入，不入库。
+4. **密钥管理**：所有密钥（模型、Supabase service role 等）仅经环境变量注入，不入库。
 5. **后端问题不绕行**：接口/数据问题由后端修，前端不做 workaround。
 
 ## 当前功能
 
 - Web：知识库笔记、我的高亮、我的收藏与周总结。
 - Agent 服务：浏览器高亮助手、插件测验与报告、翻译与译文讲解。
-- Web 英语导师：问题对话 + MCP Apps 互动例句、理解练习与追问；教学服务端口 3001。
+- Web 意境：问题对话，基于知识库笔记检索。

@@ -18,16 +18,16 @@ describe('mentor stream', () => {
     expect(events).toEqual([['values', { text: '理解英语' }], ['end', {}]])
   })
 
-  it('keeps the authoritative tool artifact and sends identity only in config with ephemeral runs', async () => {
+  it('keeps tool results and sends identity only in config with ephemeral runs', async () => {
     const input: MentorMessage[] = [{ id: 'user-1', type: 'human', content: 'Why?' }]
     const output: MentorMessage[] = [...input,
-      { id: 'ai-1', type: 'ai', content: 'Compare.', tool_calls: [{ id: 'tool-1', name: 'show_comparison', args: { title: 'Tenses' } }] },
-      { id: 'result-1', type: 'tool', content: 'Lesson', name: 'show_comparison', tool_call_id: 'tool-1', artifact: { structured_content: { title: 'Tenses' } } },
-      { id: 'ai-2', type: 'ai', content: 'Try an example.' },
+      { id: 'ai-1', type: 'ai', content: 'Searching notes.', tool_calls: [{ id: 'tool-1', name: 'search_knowledge', args: { query: 'tense' } }] },
+      { id: 'result-1', type: 'tool', content: 'A note.', name: 'search_knowledge', tool_call_id: 'tool-1' },
+      { id: 'ai-2', type: 'ai', content: 'Here is the answer.' },
     ]
-    const fetch = vi.fn().mockResolvedValue(stream(`event: values\ndata: ${JSON.stringify({ messages: input })}\n\nevent: messages\ndata: ${JSON.stringify([{ id: 'ai-1', type: 'AIMessageChunk', content: 'Compare.' }, { langgraph_node: 'mentor' }])}\n\nevent: values\ndata: ${JSON.stringify({ messages: output })}\n\n`))
+    const fetch = vi.fn().mockResolvedValue(stream(`event: values\ndata: ${JSON.stringify({ messages: input })}\n\nevent: messages\ndata: ${JSON.stringify([{ id: 'ai-1', type: 'AIMessageChunk', content: 'Searching notes.' }, { langgraph_node: 'mentor' }])}\n\nevent: values\ndata: ${JSON.stringify({ messages: output })}\n\n`))
     vi.stubGlobal('fetch', fetch)
-    const result = await askMentor({ messages: input, context: [], userId: 'reader-1', accessToken: 'secret-jwt', signal: new AbortController().signal, onMessages: vi.fn() })
+    const result = await askMentor({ messages: input, userId: 'reader-1', accessToken: 'secret-jwt', signal: new AbortController().signal, onMessages: vi.fn() })
     expect(result).toEqual(output)
     const request = fetch.mock.calls[0][1]
     const body = JSON.parse(request.body)
@@ -42,7 +42,7 @@ describe('mentor stream', () => {
   it('surfaces stream errors and incomplete responses', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(stream('event: error\ndata: {"message":"Teaching unavailable"}\n\n'))
       .mockResolvedValueOnce(stream('event: metadata\ndata: {}\n\n')))
-    const options = { messages: [{ type: 'human', content: 'Why?' }], context: [], accessToken: null, signal: new AbortController().signal, onMessages: vi.fn() }
+    const options = { messages: [{ type: 'human', content: 'Why?' }], accessToken: null, signal: new AbortController().signal, onMessages: vi.fn() }
     await expect(askMentor(options)).rejects.toThrow('Teaching unavailable')
     await expect(askMentor(options)).rejects.toThrow('回答连接已中断')
   })
@@ -52,8 +52,8 @@ describe('mentor history', () => {
   it('bounds turns without orphaning a tool result', () => {
     const messages: MentorMessage[] = Array.from({ length: 12 }, (_, index) => [
       { type: 'human', content: `Question ${index}` },
-      { type: 'ai', content: '', tool_calls: [{ id: `t${index}`, name: 'show_comparison', args: {} }] },
-      { type: 'tool', tool_call_id: `t${index}`, content: 'Lesson' },
+      { type: 'ai', content: '', tool_calls: [{ id: `t${index}`, name: 'search_knowledge', args: {} }] },
+      { type: 'tool', tool_call_id: `t${index}`, content: 'Note' },
       { type: 'ai', content: 'Explanation' },
     ]).flat()
     const result = boundedHistory(messages)

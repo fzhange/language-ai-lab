@@ -9,12 +9,11 @@ const auth = vi.hoisted(() => ({ user: { id: 'reader' } as { id: string } | null
 const ask = vi.hoisted(() => vi.fn())
 vi.mock('../lib/auth', () => ({ useAuth: () => auth }))
 vi.mock('../lib/mentor', async importOriginal => ({ ...await importOriginal<object>(), askMentor: ask }))
-vi.mock('../components/MentorAppView', () => ({ MentorAppView: () => <div>Interactive lesson</div> }))
 import { MentorPage } from './MentorPage'
 
 afterEach(() => { cleanup(); ask.mockReset(); auth.user = { id: 'reader' } })
 
-describe('English mentor conversation', () => {
+describe('Imagery conversation', () => {
   it('submits a learner question and preserves completed history for a follow-up', async () => {
     ask.mockImplementation(async ({ messages, onMessages }) => {
       const result: MentorMessage[] = [...messages, { id: crypto.randomUUID(), type: 'ai', content: 'Meaning comes from context.' }]
@@ -23,10 +22,10 @@ describe('English mentor conversation', () => {
     })
     render(<MentorPage />)
     const user = userEvent.setup()
-    await user.type(screen.getByRole('textbox', { name: '向英语导师提问' }), 'Why use this tense?{Enter}')
+    await user.type(screen.getByRole('textbox', { name: '向意境提问' }), 'Why use this tense?{Enter}')
     expect(await screen.findByText('Meaning comes from context.')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('button', { name: '停止回答' })).not.toBeInTheDocument())
-    await user.type(screen.getByRole('textbox', { name: '向英语导师提问' }), 'What about yesterday?{Enter}')
+    await user.type(screen.getByRole('textbox', { name: '向意境提问' }), 'What about yesterday?{Enter}')
     expect(ask).toHaveBeenCalledTimes(2)
     expect(ask.mock.calls[1][0].messages.map((message: MentorMessage) => message.type)).toEqual(['human', 'ai', 'human'])
     expect(ask.mock.calls[1][0].userId).toBe('reader')
@@ -38,8 +37,8 @@ describe('English mentor conversation', () => {
     }))
     render(<MentorPage />)
     const user = userEvent.setup()
-    await user.type(screen.getByRole('textbox', { name: '向英语导师提问' }), 'Explain lend.{Enter}')
-    await user.type(screen.getByRole('textbox', { name: '向英语导师提问' }), 'Another question{Enter}')
+    await user.type(screen.getByRole('textbox', { name: '向意境提问' }), 'Explain lend.{Enter}')
+    await user.type(screen.getByRole('textbox', { name: '向意境提问' }), 'Another question{Enter}')
     expect(ask).toHaveBeenCalledTimes(1)
     await user.click(screen.getByRole('button', { name: '停止回答' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('已停止回答')
@@ -55,12 +54,12 @@ describe('English mentor conversation', () => {
     ask.mockImplementation(() => new Promise(value => { resolve = value }))
     const view = render(<MentorPage />)
     const user = userEvent.setup()
-    await user.type(screen.getByRole('textbox', { name: '向英语导师提问' }), 'My question{Enter}')
+    await user.type(screen.getByRole('textbox', { name: '向意境提问' }), 'My question{Enter}')
     await user.click(screen.getByRole('button', { name: '开始新的导师对话' }))
     await act(async () => { resolve([{ type: 'ai', content: 'Old answer' }]) })
     expect(screen.queryByText('Old answer')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '让英语，变得有道理。' })).toBeInTheDocument()
-    await user.type(screen.getByRole('textbox', { name: '向英语导师提问' }), 'Private question{Enter}')
+    expect(screen.getByRole('heading', { name: '让英语，看得见。' })).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: '向意境提问' }), 'Private question{Enter}')
     auth.user = { id: 'different-reader' }
     view.rerender(<MentorPage />)
     expect(ask.mock.calls[1][0].signal.aborted).toBe(true)

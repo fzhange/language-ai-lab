@@ -12,8 +12,6 @@
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
-    "@modelcontextprotocol/client": "^2.4.0",
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@supabase/supabase-js": "^2.117.2",
     "@tiptap/extension-blockquote": "^3.31.4",
     "@tiptap/extension-bold": "^3.31.4",
