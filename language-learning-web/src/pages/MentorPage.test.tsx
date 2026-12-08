@@ -11,6 +11,9 @@ vi.mock('../lib/auth', () => ({ useAuth: () => auth }))
 vi.mock('../lib/mentor', async importOriginal => ({ ...await importOriginal<object>(), askMentor: ask }))
 import { MentorPage } from './MentorPage'
 
+// jsdom has no WebGL; keep the welcome canvas' getContext call silent in tests.
+vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+
 afterEach(() => { cleanup(); ask.mockReset(); auth.user = { id: 'reader' } })
 
 describe('Imagery conversation', () => {
@@ -58,7 +61,7 @@ describe('Imagery conversation', () => {
     await user.click(screen.getByRole('button', { name: '开始新的导师对话' }))
     await act(async () => { resolve([{ type: 'ai', content: 'Old answer' }]) })
     expect(screen.queryByText('Old answer')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '让英语，看得见。' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '让语言，看得见。' })).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: '向意境提问' }), 'Private question{Enter}')
     auth.user = { id: 'different-reader' }
     view.rerender(<MentorPage />)

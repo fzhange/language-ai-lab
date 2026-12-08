@@ -3,6 +3,7 @@ import { ArrowUp, Check, Copy, LoaderCircle, Plus, RefreshCw, Sparkles, Square }
 import { useAuth } from '../lib/auth'
 import { askMentor, boundedHistory, messageText, type MentorMessage } from '../lib/mentor'
 import { MarkdownView } from '../components/MarkdownView'
+import { WelcomeCanvas } from '../components/WelcomeCanvas'
 import { Button } from '../components/ui/button'
 import { Textarea } from '../components/ui/textarea'
 
@@ -66,7 +67,8 @@ function MentorConversation() {
     const next: MentorMessage[] = [...history, { id: crypto.randomUUID(), type: 'human', content: trimmed }]
     setMessages(next); setBusy(true); setError(null); setQuestion(''); setFailedQuestion('')
     autoScroll.current = true
-    void askMentor({ messages: next, userId: user?.id, accessToken, signal: controller.signal,
+    void askMentor({
+      messages: next, userId: user?.id, accessToken, signal: controller.signal,
       onMessages: updated => { if (generation.current === version) setMessages(updated) },
     }).then(result => {
       if (generation.current === version) completed.current = boundedHistory(result)
@@ -101,13 +103,15 @@ function MentorConversation() {
 
       <div ref={scroll} onScroll={() => { const element = scroll.current; if (element) autoScroll.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100 }} className="min-h-0 flex-1 overflow-y-auto" role="region" aria-label="意境对话">
         {messages.length === 0 ? (
-          <div className="mx-auto flex min-h-full max-w-4xl flex-col justify-center px-5 py-10 sm:px-10 sm:py-14">
-            <div className="flex items-start gap-6">
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-accent text-primary"><Sparkles className="size-7" /></div>
-              <div>
-                <p className="mb-3 text-xs font-semibold tracking-[0.18em] text-primary uppercase">Imagery</p>
-                <h2 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">让英语，看得见。</h2>
-                <p className="mt-4 max-w-xl text-base leading-8 text-muted-foreground">一个词的含义，藏在它的来处与场景里。<br className="hidden sm:block" />把你的问题带来，我们一起把它还原成具体、鲜活的画面。</p>
+          <div className="relative min-h-full">
+            <WelcomeCanvas className="pointer-events-none absolute inset-0 h-full w-full" />
+            <div className="relative mx-auto flex min-h-full max-w-4xl flex-col justify-center px-5 py-10 sm:px-10 sm:py-14">
+              <div className="flex items-start gap-6">
+                <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-accent text-primary"><Sparkles className="size-7" /></div>
+                <div>
+                  <h2 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">让语言，看得见。</h2>
+                  <p className="mt-4 max-w-xl text-base leading-8 text-muted-foreground">一个词的含义，藏在它的来处与场景里。<br className="hidden sm:block" />把你的问题带来，我们一起把它还原成具体、鲜活的画面。</p>
+                </div>
               </div>
             </div>
           </div>
