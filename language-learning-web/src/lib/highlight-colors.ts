@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-// Keep in sync with words-highlight-in-web/lib/colors.ts and lib/content.css.
+// Keep in sync with highlight-plugin/lib/colors.ts and lib/content.css.
 // The plugin stores palette IDs, which differ from CSS named colors.
 const PLUGIN_HIGHLIGHT_COLORS: Readonly<Record<string, string>> = {
   yellow: '#ffe08a', amber: '#ffd24d', orange: '#ffc17a', red: '#ff9e9e',

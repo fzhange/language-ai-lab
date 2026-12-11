@@ -50,7 +50,7 @@ class NativeServerIntegrationTests(unittest.TestCase):
         for key, value in config['graphs'].items():
             file, symbol = value.split(':')
             config['graphs'][key] = str(root / file) + ':' + symbol
-        for section in ['checkpointer', 'store']:
+        for section in ['auth', 'checkpointer', 'store']:
             file, symbol = config[section]['path'].split(':')
             config[section]['path'] = str(root / file) + ':' + symbol
         http_file, http_symbol = config['http']['app'].split(':')

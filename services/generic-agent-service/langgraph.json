@@ -10,5 +10,9 @@
   "http": {
     "app": "./http_api/app.py:app"
   },
+  "auth": {
+    "path": "./http_api/auth.py:auth",
+    "disable_studio_auth": true
+  },
   "env": ".env"
 }

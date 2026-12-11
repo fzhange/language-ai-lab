@@ -1,4 +1,4 @@
-/** Supabase 客户端：与 words-highlight-in-web 插件共用同一项目（whw_* 表，RLS 按 user_id 隔离）。 */
+/** Supabase 客户端：与 highlight-plugin 插件共用同一项目（whw_* 表，RLS 按 user_id 隔离）。 */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
@@ -8,7 +8,7 @@ export const supabase: SupabaseClient | null = SUPABASE_READY
   ? createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!)
   : null
 
-/** 插件高亮表（schema 见 words-highlight-in-web/AGENTS.md） */
+/** 插件高亮表（schema 见 highlight-plugin/AGENTS.md） */
 export interface HighlightRow {
   id: string
   user_id: string

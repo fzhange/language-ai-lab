@@ -23,7 +23,7 @@
 | `highlight-buddy` | `assistants/highlight_buddy/agent.py:make_highlight_buddy` | deep agent（对话，SSE 流式） | 网页高亮阅读助手（生产在用，被 Chrome 插件调用） |
 | `translator` | `assistants/translator/agent.py:make_translation_graph` | 一次性无状态图谱（`/runs/wait`，`checkpointer=False`） | 中英双向翻译，结构化输入 text/source_language/target_language，返回 translation；供 translate-app 使用 |
 | `translation-mentor` | `assistants/translator/mentor.py:make_translation_mentor_graph` | 无状态流式图谱（`/runs/stream`） | 译文 + 语境/词句拆解/用法差异/例句；可指定 focus 词；messages-tuple 流式、最终 explanation 为 Markdown |
-| `english-mentor` | `assistants/english_mentor/agent.py:make_english_mentor` | 无状态对话 + 工具循环（`/runs/stream`） | Web 意境，只读笔记检索 |
+| `english-mentor` | `assistants/english_mentor/agent.py:make_english_mentor` | LangGraph 线程 + 工具循环，访客使用无状态 run | Web 意境，只读笔记检索 |
 
 `translation-mentor` 追问沿用原文与方向，客户端每次传 `follow_up` + 有界的
 `history`（assistant/user 交替、最后为完整回答），不创建持久化业务会话。
@@ -37,7 +37,7 @@
 3. **模型**：`core/model.py` 的 `get_chat_model()`，默认 `openai:gpt-5.6-terra`（OpenAI 兼容代理），必须 `use_responses_api=False`；`CHAT_MODEL` env 可切换。
 4. **安全红线**：web server 场景禁用可写的 `FilesystemBackend` / `LocalShellBackend`（见 `examples/backends_demo.py` 注释）；读本地文件用自定义只读 tool + 相对路径校验；密钥仅 env。
 5. **MCP**：token 等配置采用惰性读取模式——在图谱工厂/工具函数内读 env，避免 import 期失败。
-6. **意境**：仅使用本地只读知识库工具 `search_knowledge` / `read_knowledge`，无外部服务依赖。输入验证拒绝 system 消息和超量历史。
+6. **意境**：仅使用本地只读知识库工具 `search_knowledge` / `read_knowledge`。登录用户的对话由 LangGraph 保存完整历史，每次 run 只接收新问题及其 UUID，模型只使用有界上下文。`http_api/auth.py` 使用 Supabase 验证凭据，并按服务端标记的所有者限制线程访问。访客的无状态输入仍拒绝 system 消息和超量历史。
 
 ## 知识库阅读接口
 
@@ -56,5 +56,5 @@ uv run langgraph dev   # 端口 2024
 
 ## 外部依赖方
 
-- `words-highlight-in-web`（Chrome 插件，`lib/ai.ts`）调用本服务的 `highlight-buddy` 图谱——**改接口前必须评估对插件的兼容性**
+- `highlight-plugin`（Chrome 插件，`lib/ai.ts`）调用本服务的 `highlight-buddy` 图谱——**改接口前必须评估对插件的兼容性**
 - `language-learning-web` 通过只读 `/notes` 接口阅读知识库；`translate-app` 调用翻译图谱。

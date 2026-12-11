@@ -1,4 +1,4 @@
-# words-highlight-in-web — Chrome 高亮插件（给 AI Agent 的上下文文档）
+# highlight-plugin — Chrome 高亮插件（给 AI Agent 的上下文文档）
 
 > 先读工作区总览：`../AGENTS.md`。本仓库是**用户数据生产端**，当前阶段不改动，仅被系统其他部分消费数据。
 

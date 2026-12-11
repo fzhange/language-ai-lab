@@ -12,7 +12,7 @@
 
 ```
 ┌──────────────────────────┐         ┌─────────────────────────────┐
-│  words-highlight-in-web  │         │      nature-of-language      │
+│  highlight-plugin       │         │      nature-of-language      │
 │  Chrome 插件（数据生产端） │         │  MD 笔记（知识库内容源）      │
 └───────────┬──────────────┘         └──────────────┬──────────────┘
             │ 高亮/笔记数据                          │ 只读知识检索
@@ -34,7 +34,7 @@
 |---|---|---|---|
 | `services/generic-agent-service/` | **Agent 中台** | 插件高亮助手、测验、报告、翻译与译文讲解。插件式 `assistants/` 架构 | 按功能扩展 |
 | `nature-of-language-knowledge-base/` | **知识库内容源** | 语言学习 MD 笔记（语法/词汇/雅思），由只读 HTTP 接口提供 | **不改动**，仅被读取 |
-| `words-highlight-in-web/` | **用户数据生产端** | Chrome 插件：网页高亮 + 笔记/心得，数据双向同步到 Supabase | **不改动**，仅消费其数据 |
+| `highlight-plugin/` | **用户数据生产端** | Chrome 插件：网页高亮 + 笔记/心得，数据双向同步到 Supabase | **不改动**，仅消费其数据 |
 | `language-learning-web/` | **用户前端** | React Web 应用，连 LangGraph Server + Supabase | 已接入笔记、高亮与收藏 |
 | `translate-app/` | **macOS 翻译客户端** | Electron + React，中英双向翻译，Command+B 全局唤醒，调用中台 `translator` 图谱 | 独立客户端，模型与密钥保留在 Agent 中台 |
 

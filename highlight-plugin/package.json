@@ -1,5 +1,5 @@
 {
-  "name": "words-highlight-in-web",
+  "name": "highlight-plugin",
   "version": "1.0.0",
   "description": "Chrome 扩展：在网页上高亮单词/句子并做笔记，数据保存在浏览器本地，支持导入导出",
   "private": true,

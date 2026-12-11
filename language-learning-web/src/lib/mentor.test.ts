@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { askMentor, boundedHistory, readEventStream, type MentorMessage } from './mentor'
+import { askMentor, boundedHistory, readEventStream, type MentorMessage, type MentorQuestion } from './mentor'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -18,8 +18,9 @@ describe('mentor stream', () => {
     expect(events).toEqual([['values', { text: '理解英语' }], ['end', {}]])
   })
 
-  it('keeps tool results and sends identity only in config with ephemeral runs', async () => {
-    const input: MentorMessage[] = [{ id: 'user-1', type: 'human', content: 'Why?' }]
+  it('sends only the new question to a saved thread and keeps streamed tool results', async () => {
+    const question: MentorQuestion = { id: 'user-1', type: 'human', content: 'Why?' }
+    const input: MentorMessage[] = [{ id: 'old', type: 'human', content: 'Earlier question' }, question]
     const output: MentorMessage[] = [...input,
       { id: 'ai-1', type: 'ai', content: 'Searching notes.', tool_calls: [{ id: 'tool-1', name: 'search_knowledge', args: { query: 'tense' } }] },
       { id: 'result-1', type: 'tool', content: 'A note.', name: 'search_knowledge', tool_call_id: 'tool-1' },
@@ -27,22 +28,25 @@ describe('mentor stream', () => {
     ]
     const fetch = vi.fn().mockResolvedValue(stream(`event: values\ndata: ${JSON.stringify({ messages: input })}\n\nevent: messages\ndata: ${JSON.stringify([{ id: 'ai-1', type: 'AIMessageChunk', content: 'Searching notes.' }, { langgraph_node: 'mentor' }])}\n\nevent: values\ndata: ${JSON.stringify({ messages: output })}\n\n`))
     vi.stubGlobal('fetch', fetch)
-    const result = await askMentor({ messages: input, userId: 'reader-1', accessToken: 'secret-jwt', signal: new AbortController().signal, onMessages: vi.fn() })
+    const result = await askMentor({ messages: input, question, saved: { threadId: 'thread-1', accessToken: 'secret-jwt' }, signal: new AbortController().signal, onMessages: vi.fn() })
     expect(result).toEqual(output)
     const request = fetch.mock.calls[0][1]
     const body = JSON.parse(request.body)
-    expect(body.config.configurable).toEqual({ user_id: 'reader-1' })
-    expect(body.on_completion).toBe('delete')
+    expect(fetch.mock.calls[0][0]).toMatch(/\/threads\/thread-1\/runs\/stream$/)
+    expect(body.config).toEqual({ recursion_limit: 12 })
+    expect(body.on_completion).toBeUndefined()
     expect(body.on_disconnect).toBe('cancel')
     expect(request.headers.Authorization).toBe('Bearer secret-jwt')
+    expect(request.headers['X-Mentor-Auth']).toBe('supabase')
     expect(request.body).not.toContain('secret-jwt')
-    expect(body.input.messages).toEqual(input)
+    expect(body.input).toEqual({ question: { id: question.id, content: question.content } })
   })
 
   it('surfaces stream errors and incomplete responses', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(stream('event: error\ndata: {"message":"Teaching unavailable"}\n\n'))
       .mockResolvedValueOnce(stream('event: metadata\ndata: {}\n\n')))
-    const options = { messages: [{ type: 'human', content: 'Why?' }], accessToken: null, signal: new AbortController().signal, onMessages: vi.fn() }
+    const question: MentorQuestion = { id: 'user-1', type: 'human', content: 'Why?' }
+    const options = { messages: [question], question, signal: new AbortController().signal, onMessages: vi.fn() }
     await expect(askMentor(options)).rejects.toThrow('Teaching unavailable')
     await expect(askMentor(options)).rejects.toThrow('回答连接已中断')
   })

@@ -30,5 +30,5 @@
 ## 与其他仓库的关系
 
 - **被 `generic-agent-service` 只读检索**：Agent 通过 `search_notes(keyword)` / `read_note(path)` 工具访问（按相对路径），本仓库不需要为此做任何改动
-- **被 `words-highlight-in-web` 间接关联**：用户高亮的网页句子，Agent 可结合本仓库的语法/词汇笔记讲解
+- **被 `highlight-plugin` 间接关联**：用户高亮的网页句子，Agent 可结合本仓库的语法/词汇笔记讲解
 - 内容变更会直接改变 Agent 的知识回答质量——修改笔记时注意保持结构清晰、结论明确

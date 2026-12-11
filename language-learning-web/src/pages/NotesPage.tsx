@@ -1,7 +1,7 @@
 /** 知识库笔记页：从 generic-agent-service 的 /notes 接口拉取 nature-of-language MD 笔记并渲染。 */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -13,25 +13,11 @@ import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { LANGGRAPH_URL } from '../lib/config'
 import { useSidebarCollapse } from '../lib/use-sidebar-collapse'
+import { useSidebarResize } from '../lib/use-sidebar-resize'
 
 interface NoteMeta {
   path: string
   title: string
-}
-
-const SIDEBAR_WIDTH_KEY = 'notes-sidebar-width'
-const MIN_SIDEBAR_WIDTH = 192
-const MAX_SIDEBAR_WIDTH = 480
-const DEFAULT_SIDEBAR_WIDTH = 256
-
-function maxSidebarWidth(containerWidth: number) {
-  return containerWidth > 0
-    ? Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, containerWidth - 328))
-    : MAX_SIDEBAR_WIDTH
-}
-
-function clampSidebarWidth(width: number, containerWidth: number) {
-  return Math.min(Math.max(width, MIN_SIDEBAR_WIDTH), maxSidebarWidth(containerWidth))
 }
 
 export function NotesPage() {
@@ -43,65 +29,7 @@ export function NotesPage() {
   const [contentError, setContentError] = useState('')
   const [loadingList, setLoadingList] = useState(true)
   const [directoryCollapsed, setDirectoryCollapsed] = useSidebarCollapse('notes-sidebar-collapsed')
-  const [preferredWidth, setPreferredWidth] = useState(() => {
-    try {
-      const saved = window.localStorage.getItem(SIDEBAR_WIDTH_KEY)
-      const width = saved === null ? DEFAULT_SIDEBAR_WIDTH : Number(saved)
-      return Number.isFinite(width) ? clampSidebarWidth(width, 0) : DEFAULT_SIDEBAR_WIDTH
-    } catch {
-      return DEFAULT_SIDEBAR_WIDTH
-    }
-  })
-  const [availableMaxWidth, setAvailableMaxWidth] = useState(MAX_SIDEBAR_WIDTH)
-  const sidebarWidth = Math.min(preferredWidth, availableMaxWidth)
-  const layoutRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null)
-  const containerWidth = () => layoutRef.current?.getBoundingClientRect().width ?? 0
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(preferredWidth))
-    } catch {
-      return
-    }
-  }, [preferredWidth])
-
-  useEffect(() => {
-    if (loadingList) return
-    const fitToWindow = () => setAvailableMaxWidth(maxSidebarWidth(containerWidth()))
-    fitToWindow()
-    window.addEventListener('resize', fitToWindow)
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitToWindow)
-    if (layoutRef.current) observer?.observe(layoutRef.current)
-    return () => {
-      window.removeEventListener('resize', fitToWindow)
-      observer?.disconnect()
-    }
-  }, [loadingList])
-
-  const stopDragging = (event: PointerEvent<HTMLDivElement>) => {
-    if (dragRef.current?.pointerId !== event.pointerId) return
-    dragRef.current = null
-    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
-  }
-
-  const resizeWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
-    const maxWidth = maxSidebarWidth(containerWidth())
-    let nextWidth: number
-    switch (event.key) {
-      case 'ArrowLeft': nextWidth = sidebarWidth - 16; break
-      case 'ArrowRight': nextWidth = sidebarWidth + 16; break
-      case 'Home': nextWidth = MIN_SIDEBAR_WIDTH; break
-      case 'End': nextWidth = maxWidth; break
-      default: return
-    }
-    event.preventDefault()
-    setAvailableMaxWidth(maxWidth)
-    const adjusted = Math.min(Math.max(nextWidth, MIN_SIDEBAR_WIDTH), maxWidth)
-    if (adjusted !== sidebarWidth) setPreferredWidth(adjusted)
-  }
+  const { layoutRef, sidebarWidth, separatorProps } = useSidebarResize('notes-sidebar-width', 328, !loadingList)
 
   const requestedNote = searchParams.get('note')
   const selected = notes.find((note) => note.path === requestedNote)?.path ?? notes[0]?.path ?? ''
@@ -202,31 +130,9 @@ export function NotesPage() {
         </div>
       </aside>
       {!directoryCollapsed && <div
-        role="separator"
+        {...separatorProps}
         aria-label="调整知识目录宽度"
-        aria-orientation="vertical"
-        aria-valuemin={MIN_SIDEBAR_WIDTH}
-        aria-valuemax={availableMaxWidth}
-        aria-valuenow={sidebarWidth}
-        tabIndex={0}
         className="group hidden w-2 shrink-0 cursor-col-resize touch-none items-center justify-center bg-border/40 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-primary md:flex"
-        onPointerDown={(event) => {
-          if (event.button !== 0) return
-          dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: sidebarWidth }
-          event.currentTarget.setPointerCapture(event.pointerId)
-        }}
-        onPointerMove={(event) => {
-          const drag = dragRef.current
-          if (!drag || drag.pointerId !== event.pointerId) return
-          const width = containerWidth()
-          const nextWidth = clampSidebarWidth(drag.startWidth + event.clientX - drag.startX, width)
-          setAvailableMaxWidth(maxSidebarWidth(width))
-          if (nextWidth !== sidebarWidth) setPreferredWidth(nextWidth)
-        }}
-        onPointerUp={stopDragging}
-        onPointerCancel={stopDragging}
-        onLostPointerCapture={() => { dragRef.current = null }}
-        onKeyDown={resizeWithKeyboard}
       >
         <span className="h-10 w-0.5 rounded-full bg-muted-foreground/50 group-hover:bg-primary group-focus-visible:bg-primary" />
       </div>}

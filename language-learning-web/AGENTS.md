@@ -43,7 +43,7 @@ React Web 应用，阅读英语学习知识库，并整合浏览器插件沉淀�
 4. **Markdown 渲染**：`react-markdown`。若未来引入 HTML 渲染，必须消毒（防 XSS）。
 5. **后端问题不绕行**：接口/数据问题由 Agent 服务或 Supabase 侧修，前端不做兼容 workaround。
 6. **CORS/部署**：本地开发直连 `http://localhost:2024`；生产环境需在网关层做鉴权代理，不把 LangGraph Server 直接暴露公网。
-7. **导师会话**：当前页内存中保留有界历史，原生 `/runs/stream` 使用 `messages-tuple` + `values`，`on_completion=delete` / `on_disconnect=cancel`。不要将 JWT 写入 run config/state 或浏览器业务存储。切换账号/页面清空会话。
+7. **导师会话**：登录用户通过 Agent 服务的原生线程 API 保存和恢复对话，追问只发送当前问题及 UUID。访客继续使用页内有界历史和无状态 `/runs/stream`。JWT 仅经请求头发送。切换账号或离开页面时取消请求并清空当前页面状态。
 
 ## 本地运行
 
@@ -69,5 +69,5 @@ src/
 ## 与其他仓库的关系
 
 - **依赖 `services/generic-agent-service`**：只读 `/notes` 接口（已接入）；首页 `/` 跳转 `/notes`。
-- **依赖 `words-highlight-in-web` 的 Supabase 数据**：`whw_highlights` schema 见该仓库 `AGENTS.md`，schema 变更需同步本仓库 `src/lib/supabase.ts` 的 `HighlightRow`
+- **依赖 `highlight-plugin` 的 Supabase 数据**：`whw_highlights` schema 见该仓库 `AGENTS.md`，schema 变更需同步本仓库 `src/lib/supabase.ts` 的 `HighlightRow`
 - **知识库内容源**：`nature-of-language-knowledge-base`，由后端只读接口提供。
