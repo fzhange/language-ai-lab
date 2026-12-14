@@ -8,7 +8,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from assistants.translator.agent import TranslationRequest, _text_of, translate_request
+from assistants.translator.translation import TranslationRequest, _text_of, translate_request
 from core.model import get_chat_model
 from core.tracing import TRANSLATOR, with_trace_tags
 

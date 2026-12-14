@@ -31,31 +31,6 @@ function headers(apiKey) {
   return { 'Content-Type': 'application/json', ...(apiKey ? { 'x-api-key': apiKey } : {}) }
 }
 
-async function translate(url, request, { signal, apiKey, fetchImpl = fetch } = {}) {
-  const input = validateRequest(request)
-  const response = await fetchImpl(`${validateUrl(url)}/runs/wait`, {
-    method: 'POST', headers: headers(apiKey), signal, redirect: 'error',
-    body: JSON.stringify({ assistant_id: 'translator', input }),
-  })
-  if (!response.ok) {
-    if (response.status === 400) {
-      const detail = await response.json().catch(() => ({}))
-      if (typeof detail.detail === 'string' && detail.detail.startsWith("Invalid assistant: 'translator'")) {
-        throw new Error('Translation graph not found. Update and restart generic-agent-service.')
-      }
-    }
-    if (response.status === 404) throw new Error('Translation graph not found. Update and restart generic-agent-service.')
-    if ([401, 403].includes(response.status)) throw new Error('Service access denied. Check the gateway authentication.')
-    throw new Error(`Translation service returned HTTP ${response.status}. Check the agent service logs.`)
-  }
-  const result = await response.json()
-  if (result?.__error__ || result?.error) throw new Error('Translation failed. Check the agent service logs.')
-  if (typeof result?.translation !== 'string' || !result.translation.trim()) {
-    throw new Error('The service returned no translation. Check the translator graph.')
-  }
-  return result.translation
-}
-
 async function checkConnection(url, { apiKey, fetchImpl = fetch } = {}) {
   const response = await fetchImpl(`${validateUrl(url)}/ok`, {
     headers: headers(apiKey), signal: AbortSignal.timeout(5000), redirect: 'error',
@@ -66,4 +41,4 @@ async function checkConnection(url, { apiKey, fetchImpl = fetch } = {}) {
   return true
 }
 
-module.exports = { DEFAULT_URL, MAX_TEXT_LENGTH, validateUrl, validateRequest, translate, checkConnection }
+module.exports = { DEFAULT_URL, MAX_TEXT_LENGTH, validateUrl, validateRequest, checkConnection }

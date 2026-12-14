@@ -6,8 +6,8 @@ Read `../AGENTS.md` first. This folder owns the macOS Electron translation clien
 - Native APIs: `electron/main.cjs` and a sandbox-compatible CommonJS preload.
 - Mentor: native LangGraph `POST /runs/stream`, graph ID `translation-mentor`.
   Official `@langchain/langgraph-sdk` handles SSE in the main process; the renderer
-  receives scoped text updates. The legacy `translator` graph stays compatible.
-- Backend ownership: `../generic-agent-service/assistants/translator/`.
+  receives scoped text updates.
+- Backend ownership: `../services/generic-agent-service/assistants/translator/`.
 - Keep model credentials in the agent service. Optional gateway credentials stay
   in main-process environment variables, never IPC responses or renderer storage.
 - Closing hides the window. Command+B captures the external selection before

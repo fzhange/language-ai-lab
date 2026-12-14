@@ -5,7 +5,7 @@ Assistant。基于 [`deepagents`](https://github.com/langchain-ai/deepagents) +
 LangGraph 构建，可自部署（如 TKE）。
 
 当前插件：`highlight-buddy`（Words Highlight in Web 扩展的 AI 后端）、
-`translator` 与 `translation-mentor`（翻译与译文讲解）。
+`translation-mentor`（翻译与译文讲解）、`english-mentor`（Web 意境）。
 
 **设计文档见 [`docs/platform-design.md`](docs/platform-design.md)**——分层结构、
 插件约定（META + register）、路由方式、存储分工与技术栈，新增 Assistant 前必读。

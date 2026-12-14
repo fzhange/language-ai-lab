@@ -28,7 +28,7 @@ class TranslationMentorTests(unittest.IsolatedAsyncioTestCase):
             return AIMessage(content="可观的；大量的")
 
         with patch("assistants.translator.mentor.get_chat_model") as mentor_model, patch(
-            "assistants.translator.agent.get_chat_model"
+            "assistants.translator.translation.get_chat_model"
         ) as translation_model:
             mentor_model.return_value.ainvoke = AsyncMock(side_effect=teaching)
             translation_model.return_value.ainvoke = AsyncMock(side_effect=translation)
@@ -55,7 +55,7 @@ class TranslationMentorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_dual_model_stream_keeps_separate_node_metadata(self):
         with patch("assistants.translator.mentor.get_chat_model", return_value=FakeListChatModel(responses=["Teaching"])), patch(
-            "assistants.translator.agent.get_chat_model", return_value=FakeListChatModel(responses=["译文"])
+            "assistants.translator.translation.get_chat_model", return_value=FakeListChatModel(responses=["译文"])
         ):
             events = [event async for event in make_translation_mentor_graph().astream({
                 "text": "test", "source_language": "en", "target_language": "zh", "include_translation": True,
@@ -108,7 +108,7 @@ class TranslationMentorTests(unittest.IsolatedAsyncioTestCase):
         graph = make_translation_mentor_graph()
         self.assertEqual(graph.get_input_jsonschema()["properties"]["focus"]["maxLength"], 200)
         base = {"text": "capture the selection", "source_language": "en", "target_language": "zh"}
-        for override in [{"text": " "}, {"text": "x" * 10001}, {"source_language": "fr"},
+        for override in [{"text": " "}, {"text": "x" * 10001}, {"text": 42}, {"source_language": "fr"},
                          {"target_language": "en"}, {"focus": "unrelated"}, {"focus": "x" * 201}]:
             with self.subTest(override=override), patch("assistants.translator.mentor.get_chat_model") as factory:
                 with self.assertRaises(ValidationError):

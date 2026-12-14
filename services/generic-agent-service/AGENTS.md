@@ -21,7 +21,6 @@
 | Graph ID | 工厂 | 类型 | 用途 |
 |---|---|---|---|
 | `highlight-buddy` | `assistants/highlight_buddy/agent.py:make_highlight_buddy` | deep agent（对话，SSE 流式） | 网页高亮阅读助手（生产在用，被 Chrome 插件调用） |
-| `translator` | `assistants/translator/agent.py:make_translation_graph` | 一次性无状态图谱（`/runs/wait`，`checkpointer=False`） | 中英双向翻译，结构化输入 text/source_language/target_language，返回 translation；供 translate-app 使用 |
 | `translation-mentor` | `assistants/translator/mentor.py:make_translation_mentor_graph` | 无状态流式图谱（`/runs/stream`） | 译文 + 语境/词句拆解/用法差异/例句；可指定 focus 词；messages-tuple 流式、最终 explanation 为 Markdown |
 | `english-mentor` | `assistants/english_mentor/agent.py:make_english_mentor` | LangGraph 线程 + 工具循环，访客使用无状态 run | Web 意境，只读笔记检索 |
 
@@ -57,4 +56,4 @@ uv run langgraph dev   # 端口 2024
 ## 外部依赖方
 
 - `highlight-plugin`（Chrome 插件，`lib/ai.ts`）调用本服务的 `highlight-buddy` 图谱——**改接口前必须评估对插件的兼容性**
-- `language-learning-web` 通过只读 `/notes` 接口阅读知识库；`translate-app` 调用翻译图谱。
+- `language-learning-web` 通过只读 `/notes` 接口阅读知识库；`translate-app` 调用 `translation-mentor` 图谱。

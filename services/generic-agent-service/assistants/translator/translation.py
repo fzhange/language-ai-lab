@@ -1,28 +1,16 @@
-"""Translation via the native LangGraph Server POST /runs/wait API."""
+"""Direct translation used by the translation mentor."""
 
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
-from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.model import get_chat_model, translation_model_name
-from core.tracing import TRANSLATOR, with_trace_tags
 
 Language = Literal["en", "zh"]
 MAX_TEXT_LENGTH = 10_000
-
-
-class TranslationInput(TypedDict):
-    text: str
-    source_language: Language
-    target_language: Language
-
-
-class TranslationState(TranslationInput):
-    translation: str
 
 
 class TranslationRequest(BaseModel):
@@ -68,18 +56,3 @@ async def translate_request(request: TranslationRequest, config: RunnableConfig)
     if not translation:
         raise ValueError("The translation model returned no text")
     return translation
-
-
-def make_translation_graph():
-
-    async def translate(state: TranslationState, config: RunnableConfig):
-        request = TranslationRequest.model_validate(state)
-        # Construct the model lazily: invalid input never makes a model request.
-        return {"translation": await translate_request(request, config)}
-
-    graph = StateGraph(TranslationState, input_schema=TranslationInput)
-    graph.add_node("translate", translate)
-    graph.add_edge(START, "translate")
-    graph.add_edge("translate", END)
-    # One-shot translation; no persistent graph checkpoints.
-    return with_trace_tags(graph.compile(name=TRANSLATOR, checkpointer=False), TRANSLATOR)

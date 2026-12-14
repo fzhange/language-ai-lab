@@ -16,7 +16,7 @@ _SAVED = "mentor"
 _LEGACY = "legacy"
 _LEGACY_THREADS = {"$or": [
     {_SCOPE: _LEGACY},
-    # Threads created by the extension before this auth handler was added.
+    # Threads created by older clients before conversation_scope was added.
     {"graph_id": HIGHLIGHT_BUDDY},
     {"graph_id": TRANSLATOR},
     {"graph_id": "translation-mentor"},

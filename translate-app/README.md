@@ -149,11 +149,9 @@ code-point limit and require different source/target languages (`en` and `zh`).
 The UI offers a 180-second timeout and Stop. Stop preserves partial teaching,
 ignores late tokens, and aborts the SSE request (`on_disconnect=cancel`). A new
 Command+B selection cancels/drains the prior request before starting another.
-The legacy `translator` graph remains available for translation-only API clients.
 Initial English requests additionally set `include_translation: true`. The returned
 state then has `translation` as well as `explanation`. The `direct_translation`
-node reuses the existing translation-only prompt; the `explain` node is unchanged.
-Older callers omitting this flag keep the previous single-model behavior.
+node runs in parallel with `explain` and uses a dedicated translation prompt.
 
 For follow-ups, include `follow_up` and `history` in the same input while keeping
 the original `text`, direction, and focus. History starts with the initial mentor
@@ -180,7 +178,7 @@ npm run dist:mac     # arm64 and x64 DMG builds in release/
 UI tests use a mocked preload bridge and do not require model credentials.
 The native Electron test uses an actual local SSE server, pauses after the first
 token, and asserts partial content is visible before the response completes.
-Backend tests include `test_translation_mentor.py` and `test_translator.py`.
+Backend tests include `test_translation_mentor.py` and `test_direct_translation.py`.
 OS-level selection capture requires user-granted Accessibility permission; tests
 cover same-process native-library identity, capture ordering, failure handling, automatic submit,
 and cancellation without granting or changing your macOS privacy permissions.
