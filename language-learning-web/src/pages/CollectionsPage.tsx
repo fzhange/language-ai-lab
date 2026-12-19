@@ -437,14 +437,18 @@ function CollectionsView({ user }: { user: User }) {
               void save(false)
             }
           }} className="fixed top-1/2 left-1/2 z-50 flex h-[85vh] w-[90vw] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7">
-            <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1"><Dialog.Title className="text-xl font-semibold text-slate-900">{editing?.id ? '编辑收藏' : '记录新发现'}</Dialog.Title><Dialog.Description className="text-sm leading-relaxed text-muted-foreground">粘贴 Markdown 会保留标题、列表与加粗；也可选中词句后使用上方色板。</Dialog.Description></div>
-              {editing && <label className="grid gap-1 text-xs text-muted-foreground">周分类<span className="relative inline-flex items-center">
-                <select aria-label="周分类" value={editing.weekKey ?? ''} disabled={pending} onChange={(event) => setEditing((current) => current ? { ...current, weekKey: event.target.value || null } : current)} className="h-9 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 transition-colors hover:border-slate-300 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 disabled:cursor-default disabled:opacity-60"><option value="">未分类</option>{editorWeeks.map((week) => <option key={week.key} value={week.key}>{week.key} · {formatCollectionWeekRange(week)}</option>)}</select>
-                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 size-4 text-slate-500" />
-              </span></label>}
-            </div>
-            {editing && <CollectionEditor key={editing.session} initialDoc={editing.initialDoc} disabled={pending} onChange={(doc) => { setInvalidDraft(!doc); setDraft(doc ? { doc, text: collectionPlainText(doc) } : null) }} />}
+            {editing && <CollectionEditor key={editing.session} initialDoc={editing.initialDoc} disabled={pending} onChange={(doc) => { setInvalidDraft(!doc); setDraft(doc ? { doc, text: collectionPlainText(doc) } : null) }} renderHeader={(tabs) => (
+              <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1"><Dialog.Title className="text-xl font-semibold text-slate-900">{editing.id ? '编辑收藏' : '记录新发现'}</Dialog.Title><Dialog.Description className="text-sm leading-relaxed text-muted-foreground">粘贴 Markdown 会保留标题、列表与加粗；也可选中词句后使用上方色板。</Dialog.Description></div>
+                <div className="flex max-w-full flex-wrap items-end gap-3">
+                  {tabs}
+                  <label className="grid min-w-0 gap-1 text-xs text-muted-foreground">周分类<span className="relative inline-flex min-w-0 items-center">
+                    <select aria-label="周分类" value={editing.weekKey ?? ''} disabled={pending} onChange={(event) => setEditing((current) => current ? { ...current, weekKey: event.target.value || null } : current)} className="h-9 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 transition-colors hover:border-slate-300 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 disabled:cursor-default disabled:opacity-60"><option value="">未分类</option>{editorWeeks.map((week) => <option key={week.key} value={week.key}>{week.key} · {formatCollectionWeekRange(week)}</option>)}</select>
+                    <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 size-4 text-slate-500" />
+                  </span></label>
+                </div>
+              </div>
+            )} />}
             {editing && invalidDraft && <p role="alert" className="shrink-0 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">内容格式无效或超出长度限制，请调整后再保存。</p>}
             {editing && actionError && <p role="alert" className="shrink-0 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{actionError}</p>}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">Enter 与 Shift + Enter 换行 · ⌘ + S 保存收藏</span><div className="ml-auto flex gap-3"><Button type="button" variant="outline" disabled={pending} onClick={requestClose}>取消</Button><Button type="button" disabled={pending || invalidDraft || !draft?.text.trim()} onClick={() => void save()}>{pending ? '保存中…' : '保存收藏'}</Button></div></div>

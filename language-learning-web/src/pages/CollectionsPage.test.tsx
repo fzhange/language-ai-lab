@@ -22,13 +22,14 @@ vi.mock('../lib/collections', () => ({
   deleteCollection: db.remove,
 }))
 vi.mock('../components/CollectionEditor', () => ({
-  CollectionEditor: ({ initialDoc, onChange, disabled }: { initialDoc: { content: { content?: { text: string }[] }[] } | null; onChange: (doc: unknown) => void; disabled?: boolean }) => (
+  CollectionEditor: ({ initialDoc, onChange, disabled, renderHeader }: { initialDoc: { content: { content?: { text: string }[] }[] } | null; onChange: (doc: unknown) => void; disabled?: boolean; renderHeader?: (tabs: React.ReactNode) => React.ReactNode }) => (
+    <>{renderHeader?.(null)}
     <textarea aria-label="收藏正文" disabled={disabled} defaultValue={initialDoc?.content.map((p) => p.content?.map((n) => n.text).join('') ?? '').join('\n') ?? ''}
       onChange={(event) => {
         const text = event.target.value
         const content = { type: 'doc', content: text.split('\n').map((line) => ({ type: 'paragraph', ...(line ? { content: [{ type: 'text', text: line }] } : {}) })) }
         onChange(parseCollectionDoc(content) ? content : null)
-      }} />
+      }} /></>
   ),
 }))
 vi.mock('../components/AuthGate', () => ({ AuthGate: ({ children }: { children: React.ReactNode }) => children }))

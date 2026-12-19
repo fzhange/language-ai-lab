@@ -1,4 +1,4 @@
-export const COLLECTION_TEXT_COLORS = ['#243042', '#476996', '#9b596e', '#477864', '#1e293b', '#2563eb', '#be123c', '#15803d'] as const
+export const COLLECTION_TEXT_COLORS = ['#243042', '#476996', '#9b596e', '#477864', '#1e293b', '#2563eb', '#be123c', '#15803d', '#78658b', '#88613f'] as const
 export const COLLECTION_HIGHLIGHT_COLORS = ['#fff3d6', '#e8eefb', '#f9e9ee', '#e9f3eb', '#fef08a', '#bfdbfe', '#fecdd3', '#bbf7d0'] as const
 export const COLLECTION_SUMMARY_COLORS = ['blue', 'green', 'yellow', 'rose'] as const
 export type CollectionSummaryColor = typeof COLLECTION_SUMMARY_COLORS[number]

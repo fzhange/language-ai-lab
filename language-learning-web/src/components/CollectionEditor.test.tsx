@@ -12,15 +12,16 @@ beforeAll(() => {
 })
 afterEach(cleanup)
 
-// 编辑器默认进入 Markdown 页签，需要操作富文本时统一切换。
+// Markdown 可表示的内容默认进入 Markdown，需要操作富文本时统一切换。
 const openRich = () => userEvent.click(screen.getByRole('tab', { name: '富文本' }))
 
 describe('collection editor', () => {
-  it('opens in Markdown mode and still offers the rich-text view', async () => {
-    render(<CollectionEditor initialDoc={{ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Start' }] }] }} onChange={vi.fn()} />)
+  it('places working mode tabs in the supplied header and opens in Markdown mode', async () => {
+    render(<CollectionEditor initialDoc={{ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Start' }] }] }} onChange={vi.fn()} renderHeader={(tabs) => <header>{tabs}<label>周分类<select aria-label="周分类"><option>本周</option></select></label></header>} />)
+    expect(screen.getByRole('tablist', { name: '编辑模式' }).closest('header')).toBe(screen.getByRole('combobox', { name: '周分类' }).closest('header'))
     expect(screen.getByRole('tab', { name: 'Markdown' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('textbox', { name: '收藏内容（Markdown）' })).toHaveValue('Start')
-    expect(screen.queryByText(/Markdown 无法表示它们/)).toBeNull()
+    expect(screen.queryByText(/Markdown 无法完整表示/)).toBeNull()
     await openRich()
     expect(screen.getByRole('tab', { name: '富文本' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('textbox', { name: '收藏内容' })).toHaveTextContent('Start')
@@ -110,14 +111,16 @@ describe('collection editor', () => {
     expect(screen.getByRole('textbox', { name: '收藏内容' })).toHaveClass('min-h-full')
   })
 
-  it('uses clean swatches for the current writing palette', async () => {
+  it('uses muted swatches for the expanded writing palette', async () => {
     render(<CollectionEditor initialDoc={null} onChange={vi.fn()} />)
     await openRich()
     const expected = [
-      ['文字颜色 墨色', '#1e293b'],
-      ['文字颜色 蓝色', '#2563eb'],
-      ['文字颜色 莓红', '#be123c'],
-      ['文字颜色 绿色', '#15803d'],
+      ['文字颜色 墨色', '#243042'],
+      ['文字颜色 蓝色', '#476996'],
+      ['文字颜色 莓红', '#9b596e'],
+      ['文字颜色 绿色', '#477864'],
+      ['文字颜色 紫色', '#78658b'],
+      ['文字颜色 棕色', '#88613f'],
     ] as const
     for (const [name, color] of expected) {
       const button = screen.getByRole('button', { name })
@@ -126,14 +129,22 @@ describe('collection editor', () => {
     }
   })
 
-  it('warns that colors and highlights are lost when a colored note opens in Markdown mode', () => {
+  it('opens a colored note in rich text and warns only after switching to Markdown', async () => {
     const colored: CollectionDoc = { type: 'doc', content: [{ type: 'paragraph', content: [
       { type: 'text', text: 'Select ', marks: [{ type: 'textStyle', attrs: { color: '#2563eb' } }] },
       { type: 'text', text: 'this', marks: [{ type: 'highlight', attrs: { color: '#fef08a' } }] },
     ] }] }
     render(<CollectionEditor initialDoc={colored} onChange={vi.fn()} />)
-    expect(screen.getByText(/Markdown 无法表示它们/)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '富文本' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('textbox', { name: '收藏内容（Markdown）' })).toBeNull()
+    expect(screen.queryByText(/Markdown 无法完整表示/)).toBeNull()
+    await userEvent.click(screen.getByRole('tab', { name: 'Markdown' }))
+    expect(screen.getByText(/Markdown 无法完整表示/)).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '收藏内容（Markdown）' })).toHaveValue('Select this')
+    await openRich()
+    const editor = screen.getByRole('textbox', { name: '收藏内容' })
+    expect(editor.querySelector('span[style*="color"]')).toHaveStyle({ color: '#2563eb' })
+    expect(editor.querySelector('mark')).toHaveTextContent('this')
   })
 
   it('loads stored selected-word formatting and exposes accessible palette controls', async () => {
@@ -143,7 +154,7 @@ describe('collection editor', () => {
       { type: 'text', text: ' text' },
     ] }] }
     render(<CollectionEditor initialDoc={colored} onChange={vi.fn()} />)
-    await openRich()
+    expect(screen.getByRole('tab', { name: '富文本' })).toHaveAttribute('aria-selected', 'true')
     const editor = screen.getByRole('textbox', { name: '收藏内容' })
     expect(editor).toHaveTextContent('Select this text')
     expect(editor.querySelector('span[style*="color"]')?.textContent).toBe('Select ')
@@ -151,6 +162,48 @@ describe('collection editor', () => {
     expect(screen.getByRole('button', { name: '文字颜色 蓝色' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '背景颜色 黄色' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '清除选中格式' })).toBeInTheDocument()
+  })
+
+  it.each([
+    { type: 'textStyle', attrs: { color: '#476996' } },
+    { type: 'highlight', attrs: { color: '#fff3d6' } },
+    { type: 'underline' },
+  ] as const)('opens nested $type formatting in rich text after saving and reopening', async (mark) => {
+    const onChange = vi.fn()
+    const doc: CollectionDoc = { type: 'doc', content: [{ type: 'bulletList', content: [{ type: 'listItem', content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Gentle', marks: [mark] }] },
+    ] }] }] }
+    const mounted = render(<CollectionEditor initialDoc={doc} onChange={onChange} />)
+    expect(screen.getByRole('tab', { name: '富文本' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.paste(screen.getByRole('textbox', { name: '收藏内容' }), { clipboardData: { getData: () => 'Keep ' } })
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    const saved = onChange.mock.lastCall![0] as CollectionDoc
+    expect(parseCollectionDoc(saved)).toEqual(saved)
+    expect(saved.content[0].content?.[0].content?.[0].content?.find((node) => node.text?.includes('Gentle'))?.marks).toContainEqual(mark)
+    mounted.unmount()
+    render(<CollectionEditor initialDoc={JSON.parse(JSON.stringify(saved))} onChange={vi.fn()} />)
+    expect(screen.getByRole('tab', { name: '富文本' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('textbox', { name: '收藏内容' })).toHaveTextContent('Keep Gentle')
+  })
+
+  it.each([
+    { type: 'paragraph', attrs: { textAlign: 'center' }, content: [{ type: 'text', text: 'Gentle' }] },
+    { type: 'sectionDivider', attrs: { title: 'Gentle' } },
+    { type: 'summaryBlock', attrs: { color: 'green' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Gentle' }] }] },
+  ] satisfies CollectionNode[])('opens $type with rich-only attributes in rich text', (node) => {
+    render(<CollectionEditor initialDoc={{ type: 'doc', content: [node] }} onChange={vi.fn()} />)
+    expect(screen.getByRole('tab', { name: '富文本' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('textbox', { name: '收藏内容' })).toHaveTextContent('Gentle')
+  })
+
+  it('warns about newly added rich formatting when switching a new note to Markdown', async () => {
+    render(<CollectionEditor initialDoc={null} onChange={vi.fn()} />)
+    await openRich()
+    await userEvent.click(screen.getByRole('button', { name: '文字颜色 蓝色' }))
+    fireEvent.paste(screen.getByRole('textbox', { name: '收藏内容' }), { clipboardData: { getData: () => 'Gentle' } })
+    await userEvent.click(screen.getByRole('tab', { name: 'Markdown' }))
+    expect(screen.getByText(/Markdown 无法完整表示/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '收藏内容（Markdown）' })).toHaveValue('Gentle')
   })
 
   it.each(['bulletList', 'orderedList'] as const)('keeps four levels of %s valid after editing and reopening', async (kind) => {

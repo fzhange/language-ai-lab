@@ -7,7 +7,7 @@ import Text from '@tiptap/extension-text'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import Link from '@tiptap/extension-link'
-import { collectionPlainText, parseCollectionDoc, parseSafeCollectionUrl, type CollectionDoc, type CollectionNode } from './collection-document'
+import { COLLECTION_TEXT_COLORS, collectionPlainText, parseCollectionDoc, parseSafeCollectionUrl, type CollectionDoc, type CollectionNode } from './collection-document'
 
 const valid = { type: 'doc', content: [
   { type: 'paragraph', content: [
@@ -101,12 +101,10 @@ describe('collection document', () => {
     editor.destroy()
   })
 
-  it('accepts muted new colors without hiding previously saved colors', () => {
-    const oldDoc = parseCollectionDoc(valid)
-    expect(oldDoc).not.toBeNull()
+  it.each(COLLECTION_TEXT_COLORS)('preserves writing color %s with a soft highlight', (color) => {
     const updated = { type: 'doc', content: [{ type: 'paragraph', content: [
       { type: 'text', text: 'Gentle', marks: [
-        { type: 'textStyle', attrs: { color: '#476996' } },
+        { type: 'textStyle', attrs: { color } },
         { type: 'highlight', attrs: { color: '#fff3d6' } },
       ] },
     ] }] }
