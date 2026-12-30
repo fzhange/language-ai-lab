@@ -1,7 +1,8 @@
-/** 我的高亮页：读取 Supabase whw_highlights，按周期、网址、标题、日期或高亮频次查看。 */
+/** 我的高亮页：查看和删除 Supabase whw_highlights，按周期、网址、标题、日期或高亮频次回顾。 */
 
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, ChevronDown, ChevronRight, Highlighter, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, ChevronDown, ChevronRight, Highlighter, Search, Trash2, X } from 'lucide-react'
+import { AlertDialog } from 'radix-ui'
 
 import { MarkdownView } from '../components/MarkdownView'
 import { HighlightPeriodNavigation, type HighlightPeriodViewMode } from '../components/HighlightPeriodNavigation'
@@ -40,6 +41,11 @@ function highlightWeekKey(value?: string): string | null {
 }
 
 export function HighlightsPage() {
+  const { user } = useAuth()
+  return <HighlightsView key={user?.id ?? 'anonymous'} />
+}
+
+function HighlightsView() {
   const { user, supabaseReady } = useAuth()
   const [rows, setRows] = useState<HighlightRow[]>([])
   const [error, setError] = useState('')
@@ -50,6 +56,10 @@ export function HighlightsPage() {
   const [period, setPeriod] = useState(() => ({ year: currentWeek.year, month: currentWeek.month, weekKey: currentWeek.key as string | null }))
   const [search, setSearch] = useState('')
   const [expandedSelection, setExpandedSelection] = useState<string | null>(null)
+  const [highlightToDelete, setHighlightToDelete] = useState<HighlightRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const client = supabase
@@ -79,6 +89,29 @@ export function HighlightsPage() {
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [user])
+
+  async function removeHighlight() {
+    if (!supabase || !user || !highlightToDelete || deleting) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const { data, error } = await supabase
+        .from('whw_highlights')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', highlightToDelete.id)
+        .eq('user_id', user.id)
+        .select('id')
+        .maybeSingle()
+      if (error) throw new Error(error.message)
+      if (!data) throw new Error('未能删除这条高亮，请刷新后重试。')
+      setRows((current) => current.filter((row) => row.id !== highlightToDelete.id))
+      setHighlightToDelete(null)
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : '暂时无法删除高亮，请重试。')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const query = search.trim().toLocaleLowerCase()
   const matchingRows = useMemo(() => query
@@ -190,7 +223,7 @@ export function HighlightsPage() {
           </div>
           <div className="relative w-full lg:w-80 xl:w-96">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" aria-label="搜索高亮" placeholder="搜索高亮的词语或短语" value={search} onChange={(event) => setSearch(event.target.value)} className="h-10 rounded-xl border-blue-100 bg-white pl-10 pr-10 shadow-sm" />
+            <Input ref={searchInput} type="search" aria-label="搜索高亮" placeholder="搜索高亮的词语或短语" value={search} onChange={(event) => setSearch(event.target.value)} className="h-10 rounded-xl border-blue-100 bg-white pl-10 pr-10 shadow-sm" />
             {search && <Button type="button" size="icon-sm" variant="ghost" aria-label="清空搜索" onClick={() => setSearch('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"><X className="size-4" /></Button>}
           </div>
         </div>
@@ -292,8 +325,9 @@ export function HighlightsPage() {
                               </p>
                               {item.note && <div className="border-l-2 border-primary/40 pl-3"><span className="font-semibold text-foreground">笔记：</span><MarkdownView compact>{item.note}</MarkdownView></div>}
                               {item.insight && <div className="border-l-2 border-amber-400 pl-3"><span className="font-semibold text-foreground">心得：</span><MarkdownView compact>{item.insight}</MarkdownView></div>}
-                              <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                                 <a href={item.page_url} target="_blank" rel="noreferrer" aria-label={`来源：${item.page_title || item.page_url}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">打开原网页<ArrowUpRight className="size-4" /></a>
+                                <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="ml-auto text-muted-foreground hover:text-destructive" onClick={() => { setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
                               </div>
                             </div>
                           ))}
@@ -350,6 +384,7 @@ export function HighlightsPage() {
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <span>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</span>
+                    <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="text-muted-foreground hover:text-destructive" onClick={() => { setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
                   </div>
                 </li>
               ))}
@@ -357,6 +392,25 @@ export function HighlightsPage() {
           </Card>
         })}
       </div>
+      <AlertDialog.Root open={highlightToDelete !== null} onOpenChange={(open) => { if (!open && !deleting) setHighlightToDelete(null) }}>
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/35" />
+          <AlertDialog.Content
+            className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-5 text-card-foreground shadow-lg"
+            onEscapeKeyDown={(event) => { if (deleting) event.preventDefault() }}
+            onCloseAutoFocus={(event) => { event.preventDefault(); searchInput.current?.focus() }}
+          >
+            <AlertDialog.Title className="text-lg font-semibold">删除这条高亮？</AlertDialog.Title>
+            <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">这条高亮及其笔记、心得将从高亮列表中移除，并同步到插件。</AlertDialog.Description>
+            <p className="mt-3 max-h-32 overflow-y-auto break-words rounded-md bg-muted px-3 py-2 text-sm">{highlightToDelete?.exact}</p>
+            {deleteError && <p role="alert" className="mt-3 text-sm text-destructive">{deleteError}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <AlertDialog.Cancel asChild><Button type="button" variant="outline" size="sm" disabled={deleting}>取消</Button></AlertDialog.Cancel>
+              <Button type="button" variant="destructive" size="sm" disabled={deleting} onClick={() => void removeHighlight()}>{deleting ? '正在删除…' : '确认删除'}</Button>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
     </div>
   )
 }

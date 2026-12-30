@@ -1,21 +1,29 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 
 import type { HighlightRow } from '../lib/supabase'
 
-const db = vi.hoisted(() => ({ rows: [] as HighlightRow[], ranges: [] as number[][] }))
+const db = vi.hoisted(() => ({
+  rows: [] as HighlightRow[], ranges: [] as number[][],
+  updates: [] as { deleted_at: string }[], filters: [] as [string, string][], tables: [] as string[],
+  remove: vi.fn(),
+}))
 const auth = vi.hoisted(() => ({ user: { id: 'reader' }, supabaseReady: true }))
 vi.mock('../lib/auth', () => ({ useAuth: () => auth }))
 vi.mock('../lib/supabase', () => ({
   supabase: {
-    from: () => {
+    from: (table: string) => {
+      db.tables.push(table)
       const query = {
         select: () => query,
         is: () => query,
         order: () => query,
+        update: (values: { deleted_at: string }) => { db.updates.push(values); return query },
+        eq: (column: string, value: string) => { db.filters.push([column, value]); return query },
+        maybeSingle: () => db.remove(),
         range: (start: number, end: number) => {
           db.ranges.push([start, end])
           return Promise.resolve({ data: db.rows.slice(start, end + 1), error: null })
@@ -42,8 +50,119 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 25, 12))
   db.rows = [highlight('Current phrase', '2026-11-25T12:00:00', { note: 'Why this wording fits.', insight: 'My understanding.' })]
   db.ranges.length = 0
+  db.updates.length = 0
+  db.filters.length = 0
+  db.tables.length = 0
+  db.remove.mockReset().mockResolvedValue({ data: { id: 'Current phrase' }, error: null })
+  auth.user = { id: 'reader' }
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs() })
+
+describe('highlight removal', () => {
+  it('previews the selected highlight and cancels without changing its notes or sending an update', async () => {
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '删除高亮：Current phrase' }))
+    const dialog = screen.getByRole('alertdialog', { name: '删除这条高亮？' })
+    expect(within(dialog).getByText('Current phrase')).toBeInTheDocument()
+    expect(dialog).toHaveAccessibleDescription('这条高亮及其笔记、心得将从高亮列表中移除，并同步到插件。')
+    expect(within(dialog).getByRole('button', { name: '取消' })).toHaveFocus()
+    await userEvent.click(within(dialog).getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('searchbox', { name: '搜索高亮' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: '删除高亮：Current phrase' }))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(db.updates).toEqual([])
+    expect(screen.getByText('Current phrase', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.getByText('Why this wording fits.')).toBeInTheDocument()
+    expect(screen.getByText('My understanding.')).toBeInTheDocument()
+  })
+
+  it.each(['按周期', '按网址', '按标题', '按时间', '高亮频次'])('removes only the selected record from %s and updates the archive counts', async (tab) => {
+    db.rows.push(highlight('Another phrase', '2026-11-25T12:00:00'))
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('tab', { name: tab }))
+    if (tab === '高亮频次') await userEvent.click(screen.getByRole('button', { name: /^[0-9]+ Current phrase/ }))
+    await userEvent.click(screen.getByRole('button', { name: '删除高亮：Current phrase' }))
+    await userEvent.click(screen.getByRole('button', { name: '确认删除' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByText('Current phrase', { selector: 'mark' })).toBeNull()
+    expect(screen.queryByText('Why this wording fits.')).toBeNull()
+    expect(db.tables).toEqual(['whw_highlights', 'whw_highlights'])
+    expect(db.updates).toEqual([{ deleted_at: new Date().toISOString() }])
+    expect(db.filters).toEqual([['id', 'Current phrase'], ['user_id', 'reader']])
+    expect(db.remove).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getByRole('tab', { name: '按周期' }))
+    expect(week('2026M11W5')).toHaveAccessibleName('2026M11W5，11 月 23 日至 29 日，1 条')
+    expect(screen.getByText('Another phrase', { selector: 'mark' })).toBeInTheDocument()
+    expect(within(screen.getByRole('tabpanel')).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('updates frequency and search counts while keeping another occurrence of the same text', async () => {
+    db.rows.push(highlight('Another occurrence', '2026-11-22T12:00:00', { exact: 'Current phrase' }))
+    render(<HighlightsPage />)
+    await userEvent.type(await screen.findByRole('searchbox', { name: '搜索高亮' }), 'current')
+    await userEvent.click(screen.getByRole('tab', { name: '高亮频次' }))
+    await userEvent.click(screen.getByRole('button', { name: /^1 Current phrase/ }))
+    const currentRecord = screen.getByText('Source Current phrase').parentElement!.parentElement!
+    await userEvent.click(within(currentRecord).getByRole('button', { name: '删除高亮：Current phrase' }))
+    await userEvent.click(screen.getByRole('button', { name: '确认删除' }))
+    expect(screen.getByText('找到 1 条')).toBeInTheDocument()
+    expect(screen.getByText('1 次')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^1 Current phrase/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Source Another occurrence')).toBeInTheDocument()
+    expect(screen.queryByText('Source Current phrase')).toBeNull()
+    expect(screen.getByRole('searchbox', { name: '搜索高亮' })).toHaveValue('current')
+  })
+
+  it.each(['server', 'missing', 'network'])('keeps the highlight and allows a retry after a %s failure', async (failure) => {
+    if (failure === 'network') db.remove.mockRejectedValueOnce(new Error('网络连接失败'))
+    else db.remove.mockResolvedValueOnce({ data: null, error: failure === 'server' ? { message: '没有更新权限' } : null })
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '删除高亮：Current phrase' }))
+    await userEvent.click(screen.getByRole('button', { name: '确认删除' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(failure === 'network' ? '网络连接失败' : failure === 'server' ? '没有更新权限' : '未能删除这条高亮，请刷新后重试。')
+    expect(screen.getByText('Current phrase', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.getByText('Why this wording fits.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认删除' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: '确认删除' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByText('你的收藏从这里开始')).toBeInTheDocument()
+  })
+
+  it('keeps the record visible and blocks duplicate requests and dismissal while deletion is pending', async () => {
+    let finish!: (result: { data: { id: string }; error: null }) => void
+    db.remove.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '删除高亮：Current phrase' }))
+    await userEvent.dblClick(screen.getByRole('button', { name: '确认删除' }))
+    expect(screen.getByRole('button', { name: '正在删除…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled()
+    expect(screen.getByText('Current phrase', { selector: 'mark' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(db.remove).toHaveBeenCalledTimes(1)
+    await act(async () => { finish({ data: { id: 'Current phrase' }, error: null }) })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByText('你的收藏从这里开始')).toBeInTheDocument()
+  })
+
+  it('ignores a pending deletion after switching accounts', async () => {
+    let finish!: (result: { data: { id: string }; error: null }) => void
+    db.remove.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    const view = render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '删除高亮：Current phrase' }))
+    await userEvent.click(screen.getByRole('button', { name: '确认删除' }))
+    auth.user = { id: 'another-reader' }
+    db.rows = [highlight('Current phrase', '2026-11-25T12:00:00', { user_id: 'another-reader', exact: 'Another reader phrase' })]
+    view.rerender(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '删除高亮：Another reader phrase' }))
+    await act(async () => { finish({ data: { id: 'Current phrase' }, error: null }) })
+    expect(screen.getByText('Another reader phrase', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认删除' })).toBeEnabled()
+  })
+})
 
 describe('highlight period archive', () => {
   it('opens the current week and keeps its highlights, notes, insights and original sources readable', async () => {
