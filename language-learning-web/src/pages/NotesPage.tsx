@@ -3,12 +3,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import rehypeRaw from 'rehype-raw'
-import rehypeSanitize from 'rehype-sanitize'
 import { BookOpenText, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 
+import { MarkdownView } from '../components/MarkdownView'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { LANGGRAPH_URL } from '../lib/config'
@@ -34,6 +31,14 @@ export function NotesPage() {
   const requestedNote = searchParams.get('note')
   const selected = notes.find((note) => note.path === requestedNote)?.path ?? notes[0]?.path ?? ''
   const loadingContent = Boolean(selected) && loadedPath !== selected
+
+  function selectNote(path: string) {
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params)
+      next.set('note', path)
+      return next
+    })
+  }
 
   useEffect(() => {
     fetch(`${LANGGRAPH_URL}/notes`)
@@ -90,11 +95,19 @@ export function NotesPage() {
   }
 
   return (
-    <div ref={layoutRef} className="flex h-full min-h-0 flex-col md:flex-row">
+    <div ref={layoutRef} className="flex h-full min-h-0 min-w-0 flex-col md:flex-row">
+      <label className="flex shrink-0 items-center gap-3 border-b bg-card px-4 py-2 md:hidden">
+        <span className="shrink-0 text-sm font-medium">知识目录</span>
+        <select aria-label="选择知识笔记" value={selected} onChange={(event) => selectNote(event.target.value)} className="h-11 min-w-0 flex-1 rounded-lg border bg-background px-3 text-base">
+          {grouped.map(([dir, items]) => <optgroup key={dir} label={dir}>
+            {items.map((note) => <option key={note.path} value={note.path}>{note.title || note.path.split('/').pop()}</option>)}
+          </optgroup>)}
+        </select>
+      </label>
       <aside
         aria-label="知识目录"
         style={{ '--notes-sidebar-width': `${directoryCollapsed ? 48 : sidebarWidth}px` } as CSSProperties}
-        className={`w-full shrink-0 overflow-y-auto border-b bg-card md:max-h-none md:w-[var(--notes-sidebar-width)] md:border-r md:border-b-0 ${directoryCollapsed ? 'p-2' : 'max-h-44 p-4 md:p-5'}`}
+        className={`hidden shrink-0 overflow-y-auto border-r bg-card md:block md:w-[var(--notes-sidebar-width)] ${directoryCollapsed ? 'p-2' : 'p-5'}`}
       >
         <div className={`flex items-center justify-between gap-2 ${directoryCollapsed ? 'md:justify-center' : 'mb-5'}`}>
           <h2 className={`flex min-w-0 items-center gap-2 text-lg font-semibold ${directoryCollapsed ? 'md:sr-only' : ''}`}><BookOpenText className="size-4 shrink-0 text-primary" /><span className="truncate">知识目录</span></h2>
@@ -110,11 +123,7 @@ export function NotesPage() {
             {items.map((note) => (
               <button
                 key={note.path}
-                onClick={() => setSearchParams((params) => {
-                  const next = new URLSearchParams(params)
-                  next.set('note', note.path)
-                  return next
-                })}
+                onClick={() => selectNote(note.path)}
                 className={`mb-0.5 block w-full truncate rounded-md px-3 py-2 text-left text-base transition-colors ${
                   selected === note.path
                     ? 'bg-accent font-medium text-primary'
@@ -137,12 +146,12 @@ export function NotesPage() {
         <span className="h-10 w-0.5 rounded-full bg-muted-foreground/50 group-hover:bg-primary group-focus-visible:bg-primary" />
       </div>}
       <article className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
-        <div className="mx-auto max-w-[96rem] rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-6 sm:py-10">
+        <div className="mx-auto max-w-[96rem] rounded-xl border bg-card px-4 py-5 shadow-sm sm:px-6 sm:py-10">
           {loadingContent && <p className="text-base text-muted-foreground">加载中…</p>}
           {contentError && <p className="text-base text-destructive">{contentError}</p>}
           {!loadingContent && !contentError && (
-            <div className="prose prose-lg prose-neutral mx-auto max-w-6xl prose-headings:font-semibold prose-a:text-primary prose-pre:overflow-x-auto">
-              <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw, rehypeSanitize]}>{content}</ReactMarkdown>
+            <div className="mx-auto max-w-6xl">
+              <MarkdownView large>{content}</MarkdownView>
             </div>
           )}
         </div>

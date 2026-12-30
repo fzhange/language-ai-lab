@@ -36,7 +36,7 @@ export function HighlightPeriodNavigation({ viewMode, year, month, selectedWeekK
 
   return (
     <section aria-label={viewMode === 'week' ? '高亮周分类' : viewMode === 'month' ? '高亮月分类' : '高亮年分类'} className="flex flex-wrap items-center gap-3 border-b pb-4">
-      <div className="flex w-full min-w-0 max-w-full items-center gap-3 overflow-x-auto whitespace-nowrap sm:w-auto sm:shrink-0">
+      <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:gap-3">
       <div role="group" aria-label="查看范围" className="inline-flex shrink-0 rounded-lg border bg-secondary/50 p-1">
         {(['week', 'month', 'year'] as const).map((mode) => <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => onSelectView(mode)} className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${viewMode === mode ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{mode === 'week' ? '按周' : mode === 'month' ? '按月' : '按年'}</button>)}
       </div>
@@ -53,7 +53,7 @@ export function HighlightPeriodNavigation({ viewMode, year, month, selectedWeekK
             </button>
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Content role="dialog" aria-label="选择月份" align="start" sideOffset={8} className="z-50 w-72 rounded-lg border bg-white p-3 text-slate-900 shadow-xl outline-none">
+            <Popover.Content role="dialog" aria-label="选择月份" align="start" sideOffset={8} collisionPadding={16} className="z-50 max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border bg-white p-3 text-slate-900 shadow-xl outline-none">
               <div className="flex items-center justify-between gap-2 border-b pb-3">
                 <Button type="button" variant="ghost" size="icon-sm" aria-label="上一年" disabled={pickerYear <= 1} onClick={() => setPickerYear((current) => current - 1)}><ChevronLeft /></Button>
                 <label className="flex items-center gap-2 text-sm font-semibold">
@@ -80,7 +80,7 @@ export function HighlightPeriodNavigation({ viewMode, year, month, selectedWeekK
       </div>}
       </div>
       {viewMode === 'week' && <>
-      <div className="flex min-w-full flex-1 gap-2 overflow-x-auto pb-1 sm:min-w-0">
+      <div className="relative flex w-full min-w-0 basis-full sm:w-auto sm:flex-1 gap-2 overflow-x-auto pb-1 sm:min-w-0">
         {weeks.map((week) => {
           const selected = selectedWeekKey === week.key
           const count = counts.get(week.key) ?? 0

@@ -10,7 +10,7 @@ export function MarkdownView({ children, compact = false, large = false }: { chi
     <div
       className={[
         'prose prose-neutral max-w-none leading-relaxed text-foreground',
-        large && 'prose-lg',
+        large && 'md:prose-lg',
         'prose-headings:font-semibold prose-headings:text-foreground',
         compact
           ? 'inline !text-base prose-headings:my-1 prose-p:my-0 prose-p:text-foreground prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-li:text-foreground [&>p:first-child]:inline'

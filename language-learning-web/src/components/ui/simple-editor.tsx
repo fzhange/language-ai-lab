@@ -70,7 +70,7 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
     immediatelyRender: false,
     editable: !disabled,
     editorProps: {
-      attributes: { 'aria-label': label, role: 'textbox', class: 'min-h-full whitespace-pre-wrap break-words px-5 py-4 outline-none' },
+      attributes: { 'aria-label': label, role: 'textbox', class: 'min-h-full whitespace-pre-wrap px-3 py-3 outline-none [overflow-wrap:anywhere] sm:px-5 sm:py-4' },
       handlePaste: (_view, event) => {
         const text = event.clipboardData?.getData('text/plain') ?? ''
         if (text && editor?.isEditable) {
@@ -203,31 +203,31 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <div role="toolbar" aria-label="文本格式" aria-disabled={disabled} className="max-h-[35vh] shrink-0 overflow-y-auto border-b border-slate-200 bg-white sm:max-h-[24vh]">
-        <div aria-label="常用排版" className="flex min-w-0 flex-wrap items-center gap-1 px-3 py-2">
-          <div className="flex items-center gap-1">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div role="toolbar" aria-label="文本格式" aria-disabled={disabled} className="max-h-[min(30dvh,12rem)] shrink-0 overflow-y-auto border-b border-slate-200 bg-white sm:max-h-[24vh]">
+        <div aria-label="常用排版" className="flex min-w-0 items-center gap-1 overflow-x-auto px-2 py-2 sm:flex-wrap sm:px-3">
+          <div className="flex shrink-0 items-center gap-1">
             <button type="button" className={toolbarButton} title="撤销" aria-label="撤销" disabled={disabled || !state?.canUndo} onClick={() => editor?.chain().focus().undo().run()}><Undo2 className="size-4" /></button>
             <button type="button" className={toolbarButton} title="重做" aria-label="重做" disabled={disabled || !state?.canRedo} onClick={() => editor?.chain().focus().redo().run()}><Redo2 className="size-4" /></button>
           </div>
-          <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
-          <div role="group" aria-label="段落样式" className="flex items-center gap-1">
+          <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-slate-200" />
+          <div role="group" aria-label="段落样式" className="flex shrink-0 items-center gap-1">
             <span className="mr-1 text-xs font-medium text-slate-500">样式</span>
             {formats.slice(0, 4).map(({ label, icon, active, action }) => <button key={label} type="button" title={label} aria-label={label} aria-pressed={Boolean(active)} disabled={disabled}
               onMouseDown={(event) => event.preventDefault()} onClick={action} className={`${toolbarButton} ${active ? 'bg-indigo-50 text-primary' : ''}`}>{icon}</button>)}
           </div>
-          <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
-          <div role="group" aria-label="行内格式" className="flex items-center gap-1">
+          <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-slate-200" />
+          <div role="group" aria-label="行内格式" className="flex shrink-0 items-center gap-1">
             {formats.slice(4, 8).map(({ label, icon, active, action }) => <button key={label} type="button" title={label} aria-label={label} aria-pressed={Boolean(active)} disabled={disabled}
               onMouseDown={(event) => event.preventDefault()} onClick={action} className={`${toolbarButton} ${active ? 'bg-indigo-50 text-primary' : ''}`}>{icon}</button>)}
           </div>
-          <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
-          <div role="group" aria-label="列表与引用" className="flex items-center gap-1">
+          <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-slate-200" />
+          <div role="group" aria-label="列表与引用" className="flex shrink-0 items-center gap-1">
             {formats.slice(8, 11).map(({ label, icon, active, action }) => <button key={label} type="button" title={label} aria-label={label} aria-pressed={Boolean(active)} disabled={disabled}
               onMouseDown={(event) => event.preventDefault()} onClick={action} className={`${toolbarButton} ${active ? 'bg-indigo-50 text-primary' : ''}`}>{icon}</button>)}
           </div>
-          <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
-          <div role="group" aria-label="对齐与链接" className="flex items-center gap-1">
+          <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-slate-200" />
+          <div role="group" aria-label="对齐与链接" className="flex shrink-0 items-center gap-1">
             {formats.slice(11).map(({ label, icon, active, action }) => <button key={label} type="button" title={label} aria-label={label} aria-pressed={Boolean(active)} disabled={disabled}
               onMouseDown={(event) => event.preventDefault()} onClick={action} className={`${toolbarButton} ${active ? 'bg-indigo-50 text-primary' : ''}`}>{icon}</button>)}
             <button type="button" title="插入链接" aria-label="插入链接" aria-pressed={Boolean(state?.link)} disabled={disabled} onMouseDown={(event) => event.preventDefault()}
@@ -237,8 +237,8 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
           </div>
         </div>
 
-        <div aria-label="结构与颜色" className="flex min-w-0 flex-wrap items-center gap-1 border-t border-slate-200 bg-slate-50/60 px-3 py-2">
-          <div role="group" aria-label="内容结构" className="flex flex-wrap items-center gap-1">
+        <div aria-label="结构与颜色" className="flex min-w-0 items-center gap-1 overflow-x-auto border-t border-slate-200 bg-slate-50/60 px-2 py-2 sm:flex-wrap sm:px-3">
+          <div role="group" aria-label="内容结构" className="flex shrink-0 items-center gap-1 sm:flex-wrap">
             <span className="mr-1 text-xs font-medium text-slate-500">结构</span>
             <button type="button" title="插入分隔线" aria-label="插入分隔线" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={insertDivider} className={`${toolbarButton} w-auto gap-1.5 px-2.5 text-xs`}><Minus className="size-4" />分隔线</button>
             <button type="button" title={state?.sectionDivider ? '编辑分节标题' : '插入带标题分节'} aria-label={state?.sectionDivider ? '编辑分节标题' : '插入带标题分节'} aria-pressed={Boolean(state?.sectionDivider)} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={openSectionEditor} className={`${toolbarButton} w-auto gap-1.5 px-2.5 text-xs ${state?.sectionDivider ? 'bg-indigo-50 text-primary' : ''}`}><TextCursorInput className="size-4" />分节</button>
@@ -246,8 +246,8 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
             <button type="button" title="插入表格" aria-label="插入表格" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={insertTable} className={`${toolbarButton} w-auto gap-1.5 px-2.5 text-xs`}><TableIcon className="size-4" />表格</button>
           </div>
           {state?.summaryBlock && <>
-            <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
-            <div role="group" aria-label="小结区块颜色" className="flex items-center gap-1">
+            <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-slate-200" />
+            <div role="group" aria-label="小结区块颜色" className="flex shrink-0 items-center gap-1">
               <span className="mr-1 text-xs font-medium text-slate-500">区块</span>
               {COLLECTION_SUMMARY_COLORS.map((color) => {
                 const selected = state.summaryColor === color
@@ -255,8 +255,8 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
               })}
             </div>
           </>}
-          <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
-          <div role="group" aria-label="文字颜色" className="flex flex-wrap items-center gap-1">
+          <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-slate-200" />
+          <div role="group" aria-label="文字颜色" className="flex shrink-0 items-center gap-1 sm:flex-wrap">
             <span className="mr-1 text-xs font-medium text-slate-500">文字</span>
             {textColors.map(({ name, color }) => {
               const selected = state?.textColor === color || (!state?.textColor && color === textColors[0]?.color)
@@ -269,8 +269,8 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
               </button>
             })}
           </div>
-          <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
-          <div role="group" aria-label="背景颜色" className="flex flex-wrap items-center gap-1">
+          <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-slate-200" />
+          <div role="group" aria-label="背景颜色" className="flex shrink-0 items-center gap-1 sm:flex-wrap">
             <span className="mr-1 text-xs font-medium text-slate-500">背景</span>
             <button type="button" disabled={disabled} title="背景颜色 白色" aria-label="背景颜色 白色" aria-pressed={!state?.backgroundColor} onMouseDown={(event) => event.preventDefault()}
               onClick={() => editor?.chain().focus().unsetHighlight().run()} className={`${toolbarButton} ${!state?.backgroundColor ? 'ring-2 ring-primary/25' : ''}`} style={{ backgroundColor: '#ffffff' }}>
@@ -285,28 +285,28 @@ export function SimpleEditor({ label, initialContent, onChange, textColors, back
               </button>
             })}
           </div>
-          <span aria-hidden="true" className="mx-2 h-6 w-px bg-slate-200" />
+          <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-slate-200" />
           <button type="button" aria-label="清除选中格式" title="清除选中格式" disabled={disabled} className={`${toolbarButton} w-auto gap-1.5 px-2.5 text-xs sm:ml-auto`} onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().unsetAllMarks().run()}><Eraser className="size-4" />清除格式</button>
         </div>
       </div>
       {linkOpen && <form onSubmit={(event) => { event.preventDefault(); applyLink() }} className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2">
         <label htmlFor="simple-editor-link" className="text-sm text-slate-600">链接地址</label>
         <input id="simple-editor-link" aria-label="链接地址" type="url" value={linkValue} onChange={(event) => { setLinkValue(event.target.value); setLinkError('') }}
-          placeholder="https://example.com" className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm" />
+          placeholder="https://example.com" className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-base sm:w-auto sm:flex-1 sm:text-sm" />
         <button type="submit" disabled={disabled} className="rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground">应用链接</button>
         <button type="button" onClick={() => { setLinkOpen(false); setLinkError('') }} className="rounded-lg px-3 py-1.5 text-sm text-slate-600">取消</button>
         {linkError && <span role="alert" className="w-full text-sm text-destructive">{linkError}</span>}
       </form>}
       {sectionOpen && <form onSubmit={(event) => { event.preventDefault(); applySection() }} className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2">
         <label htmlFor="simple-editor-section" className="text-sm text-slate-600">分节标题</label>
-        <input id="simple-editor-section" aria-label="分节标题" value={sectionTitle} maxLength={120} autoFocus onChange={(event) => { setSectionTitle(event.target.value); setSectionError('') }} placeholder="例如：Agent architecture" className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm" />
+        <input id="simple-editor-section" aria-label="分节标题" value={sectionTitle} maxLength={120} autoFocus onChange={(event) => { setSectionTitle(event.target.value); setSectionError('') }} placeholder="例如：Agent architecture" className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-base sm:w-auto sm:flex-1 sm:text-sm" />
         <button type="submit" disabled={disabled} className="rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground">{state?.sectionDivider ? '更新分节' : '插入分节'}</button>
         <button type="button" onClick={() => { setSectionOpen(false); setSectionError('') }} className="rounded-lg px-3 py-1.5 text-sm text-slate-600">取消</button>
         {sectionError && <span role="alert" className="w-full text-sm text-destructive">{sectionError}</span>}
       </form>}
       <div className="relative flex min-h-0 flex-1 flex-col bg-white">
-        {state?.empty && <span className="pointer-events-none absolute left-5 top-4 text-lg leading-8 text-slate-400">{placeholder}</span>}
-        <EditorContent editor={editor} className="min-h-0 flex-1 overflow-y-auto text-lg leading-8 text-slate-800 [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-base [&_th]:border [&_th]:border-slate-200 [&_th]:bg-slate-50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_td]:leading-7 [&_th_p]:my-0 [&_td_p]:my-0 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/50 [&_blockquote]:pl-4 [&_blockquote]:text-slate-600 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-accent [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-primary [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:leading-6 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit [&_pre_code]:text-slate-100 [&_hr[data-collection-divider]]:my-6 [&_hr[data-collection-divider]]:border-0 [&_hr[data-collection-divider]]:border-t [&_hr[data-collection-divider]]:border-slate-300 [&_div[data-collection-section]]:my-6 [&_div[data-collection-section]]:flex [&_div[data-collection-section]]:items-center [&_div[data-collection-section]]:gap-3 [&_div[data-collection-section]]:text-sm [&_div[data-collection-section]]:font-semibold [&_div[data-collection-section]]:text-primary [&_div[data-collection-section]]:after:h-px [&_div[data-collection-section]]:after:flex-1 [&_div[data-collection-section]]:after:bg-slate-300 [&_aside[data-collection-summary]]:my-5 [&_aside[data-collection-summary]]:border-l-4 [&_aside[data-collection-summary]]:px-4 [&_aside[data-collection-summary]]:py-3 [&_aside[data-color=blue]]:border-blue-500 [&_aside[data-color=blue]]:bg-blue-50 [&_aside[data-color=green]]:border-emerald-500 [&_aside[data-color=green]]:bg-emerald-50 [&_aside[data-color=yellow]]:border-amber-500 [&_aside[data-color=yellow]]:bg-amber-50 [&_aside[data-color=rose]]:border-rose-500 [&_aside[data-color=rose]]:bg-rose-50" />
+        {state?.empty && <span className="pointer-events-none absolute top-3 right-3 left-3 text-base leading-7 text-slate-400 sm:top-4 sm:right-5 sm:left-5 sm:text-lg sm:leading-8">{placeholder}</span>}
+        <EditorContent editor={editor} className="min-h-0 min-w-0 flex-1 overflow-y-auto text-base leading-7 text-slate-800 sm:text-lg sm:leading-8 [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-base [&_th]:min-w-32 [&_td]:min-w-32 [&_th]:border [&_th]:border-slate-200 [&_th]:bg-slate-50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_td]:border [&_td]:border-slate-200 [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_td]:leading-7 [&_th_p]:my-0 [&_td_p]:my-0 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/50 [&_blockquote]:pl-4 [&_blockquote]:text-slate-600 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-accent [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-primary [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:leading-6 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit [&_pre_code]:text-slate-100 [&_hr[data-collection-divider]]:my-6 [&_hr[data-collection-divider]]:border-0 [&_hr[data-collection-divider]]:border-t [&_hr[data-collection-divider]]:border-slate-300 [&_div[data-collection-section]]:my-6 [&_div[data-collection-section]]:flex [&_div[data-collection-section]]:items-center [&_div[data-collection-section]]:gap-3 [&_div[data-collection-section]]:text-sm [&_div[data-collection-section]]:font-semibold [&_div[data-collection-section]]:text-primary [&_div[data-collection-section]]:after:h-px [&_div[data-collection-section]]:after:flex-1 [&_div[data-collection-section]]:after:bg-slate-300 [&_aside[data-collection-summary]]:my-5 [&_aside[data-collection-summary]]:border-l-4 [&_aside[data-collection-summary]]:px-4 [&_aside[data-collection-summary]]:py-3 [&_aside[data-color=blue]]:border-blue-500 [&_aside[data-color=blue]]:bg-blue-50 [&_aside[data-color=green]]:border-emerald-500 [&_aside[data-color=green]]:bg-emerald-50 [&_aside[data-color=yellow]]:border-amber-500 [&_aside[data-color=yellow]]:bg-amber-50 [&_aside[data-color=rose]]:border-rose-500 [&_aside[data-color=rose]]:bg-rose-50" />
       </div>
     </div>
   )

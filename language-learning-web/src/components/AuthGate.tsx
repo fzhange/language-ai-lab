@@ -38,7 +38,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-10">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-6 sm:py-10">
       <Card className="w-full max-w-sm gap-4 py-8 shadow-lg shadow-primary/5">
         <CardHeader className="gap-3 text-center">
           <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><GraduationCap className="size-6" /></span>
@@ -59,7 +59,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             <Button variant="link" type="button" onClick={() => { setMode(mode === 'signIn' ? 'signUp' : 'signIn'); setMessage('') }} className="w-full text-sm">
               {mode === 'signIn' ? '没有账号？去注册' : '已有账号？去登录'}
             </Button>
-            {message && <p role="status" className="text-center text-xs text-destructive">{message}</p>}
+            {message && <p role="status" className="text-center text-sm text-destructive [overflow-wrap:anywhere]">{message}</p>}
           </form>
         </CardContent>
       </Card>

@@ -62,11 +62,36 @@
 
 @layer base {
   * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-background text-foreground font-sans antialiased; }
   button:not(:disabled) { cursor: pointer; }
+  @media (pointer: coarse) {
+    button, [role='button'] { min-width: 2.75rem; min-height: 2.75rem; }
+  }
+}
+
+@media (max-width: 767px) {
+  /* iOS 在聚焦小字号输入框时会缩放页面。 */
+  input, textarea, select { font-size: 1rem; }
+}
+
+@media (max-width: 767px) and (max-height: 500px) {
+  /* 软键盘缩短视口时，让格式和周分类横向排列，留出输入空间。 */
+  .collection-editor-dialog {
+    gap: 0.5rem;
+    padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+  }
+  .collection-editor-options { flex-wrap: nowrap; overflow-x: auto; }
+  .collection-editor-options > label { width: auto; min-width: 14rem; flex-shrink: 0; }
+  .collection-editor-dialog [role='toolbar'] { max-height: 20dvh; }
 }
 
 @layer components {
+  .prose { min-width: 0; overflow-wrap: anywhere; }
+  .prose pre, .prose table { max-width: 100%; overflow-x: auto; }
+  .prose table { display: block; }
+  .prose th, .prose td { min-width: 8rem; }
+
   /* Markdown <details> 折叠块：卡片式呈现，summary 可点击展开 */
   .prose details {
     @apply my-4 rounded-lg border border-border bg-muted/30;

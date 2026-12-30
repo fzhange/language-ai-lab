@@ -67,7 +67,7 @@ export function CollectionEditor({ initialDoc, onChange, disabled = false, rende
   )
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${renderHeader ? 'gap-5' : 'gap-2'}`}>
+    <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${renderHeader ? 'gap-3 sm:gap-5' : 'gap-2'}`}>
       {renderHeader ? renderHeader(tabs) : tabs}
       {mode === 'rich' ? (
         <SimpleEditor
@@ -81,7 +81,7 @@ export function CollectionEditor({ initialDoc, onChange, disabled = false, rende
           onChange={(content) => emit(parseCollectionDoc(content))}
         />
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           {richOnlyFormatting && <p className="shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">这份收藏带有颜色、高亮、下划线、对齐或特殊区块，Markdown 无法完整表示这些格式，改完保存会丢失；需要保留请切回「富文本」。</p>}
           <textarea
             aria-label="收藏内容（Markdown）"
@@ -93,7 +93,7 @@ export function CollectionEditor({ initialDoc, onChange, disabled = false, rende
               emit(parseCollectionDoc(markdownToCollectionDoc(text)))
             }}
             placeholder={'支持 Markdown：# 标题、**加粗**、_斜体_、~~删除线~~、`代码`、[链接](https://...)、- 列表、> 引用、| 表格 |、---'}
-            className="min-h-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-5 py-4 font-mono text-sm leading-relaxed text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-60"
+            className="min-h-0 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3 py-3 font-mono text-base sm:px-5 sm:py-4 sm:text-sm leading-relaxed text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:opacity-60"
           />
         </div>
       )}

@@ -24,7 +24,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 describe('shared simple editor', () => {
   it('offers only supported text/color actions in a compact toolbar', () => {
     render(<SimpleEditor {...props} />)
-    expect(screen.getByRole('toolbar', { name: '文本格式' })).toHaveClass('max-h-[35vh]', 'overflow-y-auto')
+    expect(screen.getByRole('toolbar', { name: '文本格式' })).toHaveClass('max-h-[min(30dvh,12rem)]', 'overflow-y-auto')
     expect(screen.getByLabelText('常用排版')).toBeInTheDocument()
     expect(screen.getByLabelText('结构与颜色')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: '段落样式' })).toContainElement(screen.getByRole('button', { name: '正文' }))
@@ -129,8 +129,8 @@ describe('shared simple editor', () => {
   it('uses larger, matching type for editor text and its empty placeholder', () => {
     render(<SimpleEditor {...props} />)
     const content = screen.getByRole('textbox', { name: '复用文本编辑器' }).parentElement
-    expect(content).toHaveClass('text-lg', 'leading-8')
-    expect(screen.getByText('写一些文字…')).toHaveClass('text-lg', 'leading-8')
+    expect(content).toHaveClass('text-base', 'leading-7', 'sm:text-lg', 'sm:leading-8')
+    expect(screen.getByText('写一些文字…')).toHaveClass('text-base', 'leading-7', 'sm:text-lg', 'sm:leading-8')
   })
 
   it('visually distinguishes headings, lists, quotes and links in the editing area', () => {

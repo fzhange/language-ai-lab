@@ -118,6 +118,18 @@ describe('note selection persistence', () => {
     expect(await screen.findByRole('heading', { name: 'First note' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/notes?note=one.md')
   })
+
+  it('selects a note from the mobile directory without losing the URL selection', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/notes')
+      ? { ok: true, json: async () => [{ path: 'first.md', title: 'First' }, { path: 'ielts/second.md', title: 'Second' }] }
+      : { ok: true, text: async () => url.includes('second') ? '# Second note' : '# First note' })))
+    render(<MemoryRouter><NotesPage /><CurrentLocation /></MemoryRouter>)
+    const directory = await screen.findByRole('combobox', { name: '选择知识笔记' })
+    await userEvent.selectOptions(directory, 'ielts/second.md')
+    expect(await screen.findByRole('heading', { name: 'Second note' })).toBeInTheDocument()
+    expect(directory).toHaveValue('ielts/second.md')
+    expect(screen.getByTestId('location')).toHaveTextContent('note=ielts%2Fsecond.md')
+  })
 })
 
 describe('notes sidebar resizing', () => {
@@ -319,7 +331,8 @@ describe('page readability', () => {
     expect(article).toHaveClass('px-4', 'sm:px-6')
     expect(article.firstElementChild).toHaveClass('max-w-[96rem]', 'sm:px-6')
     await screen.findByText('An explanation.')
-    expect(article.querySelector('.prose-lg')).toHaveClass('mx-auto', 'max-w-6xl')
+    expect(article.querySelector('.prose')).toHaveClass('md:prose-lg')
+    expect(article.querySelector('.prose')?.parentElement).toHaveClass('mx-auto', 'max-w-6xl')
   })
 
   it('keeps forms comfortably sized on desktop and scales rendered markdown', () => {
@@ -352,7 +365,7 @@ describe('highlight organization', () => {
     expect(within(tools).queryByText('快速查找')).not.toBeInTheDocument()
     expect(within(tools).getByText('1 条')).toBeInTheDocument()
     const tabs = within(tools).getByRole('tablist', { name: '高亮查看方式' })
-    expect(tabs).toHaveClass('mt-3', 'grid', 'grid-cols-2', 'sm:grid-cols-5')
+    expect(tabs).toHaveClass('mt-3', 'overflow-x-auto', 'sm:grid-cols-5')
     expect(within(tabs).getAllByRole('tab')).toHaveLength(5)
     expect(within(tabs).getByRole('tab', { name: '按周期' })).toHaveAttribute('aria-selected', 'true')
   })

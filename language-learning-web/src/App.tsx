@@ -31,9 +31,9 @@ function Shell() {
   const current = NAV_ITEMS.find((item) => item.to === location.pathname) ?? NAV_ITEMS[0]
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
-      <nav id="main-navigation" aria-label="主导航" className={`w-full shrink-0 flex-col border-b bg-card px-4 py-3 md:border-r md:border-b-0 md:px-3 md:py-6 ${navigationCollapsed ? 'hidden md:flex md:w-18' : 'flex md:w-60'}`}>
-        <div className={`flex items-center gap-3 md:mb-10 ${navigationCollapsed ? 'justify-center' : 'px-2'}`}>
+    <div className="flex h-dvh min-w-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:flex-row">
+      <nav id="main-navigation" aria-label="主导航" className={`order-last flex w-full shrink-0 flex-col border-t bg-card px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:order-first md:border-t-0 md:border-r md:px-3 md:py-6 ${navigationCollapsed ? 'md:w-18' : 'md:w-60'}`}>
+        <div className={`hidden items-center gap-3 md:mb-10 md:flex ${navigationCollapsed ? 'justify-center' : 'px-2'}`}>
           <span title="Language Lab" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">
             <GraduationCap className="size-5" />
           </span>
@@ -43,7 +43,7 @@ function Shell() {
           </div>
         </div>
         {!navigationCollapsed && <p className="hidden px-3 pb-3 text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase md:block">学习空间</p>}
-        <div className="mt-3 grid grid-cols-4 gap-1 md:mt-0 md:flex md:flex-col">
+        <div className="grid grid-cols-4 gap-1 md:flex md:flex-col">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
             return (
@@ -54,7 +54,7 @@ function Shell() {
                 aria-label={item.label}
                 title={item.label}
                 className={({ isActive }) =>
-                  `flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-2 text-xs whitespace-nowrap transition-colors md:w-full md:flex-row md:py-2.5 md:text-base ${navigationCollapsed ? 'md:justify-center' : 'md:gap-3 md:px-3'} ${
+                  `flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-xs whitespace-nowrap transition-colors md:min-h-0 md:w-full md:flex-row md:justify-start md:py-2.5 md:text-base ${navigationCollapsed ? 'md:justify-center' : 'md:gap-3 md:px-3'} ${
                     isActive
                       ? 'bg-accent font-semibold text-primary'
                       : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -62,7 +62,7 @@ function Shell() {
                 }
               >
                 <Icon className="size-4 shrink-0" />
-                <span className={navigationCollapsed ? 'sr-only' : ''}>{item.label}</span>
+                <span className={navigationCollapsed ? 'md:sr-only' : ''}>{item.label}</span>
               </NavLink>
             )
           })}
@@ -80,9 +80,9 @@ function Shell() {
         </div>
       </nav>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center justify-between border-b bg-card/80 px-4 sm:px-6">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-card/80 px-4 sm:h-16 sm:px-6">
           <div className="flex min-w-0 items-center gap-2 text-base">
-            <Button variant="ghost" size="icon-sm" aria-label={navigationCollapsed ? '展开主导航' : '收起主导航'} title={navigationCollapsed ? '展开主导航' : '收起主导航'} aria-expanded={!navigationCollapsed} aria-controls="main-navigation" onClick={() => setNavigationCollapsed((current) => !current)}>
+            <Button variant="ghost" size="icon-sm" className="hidden md:inline-flex" aria-label={navigationCollapsed ? '展开主导航' : '收起主导航'} title={navigationCollapsed ? '展开主导航' : '收起主导航'} aria-expanded={!navigationCollapsed} aria-controls="main-navigation" onClick={() => setNavigationCollapsed((current) => !current)}>
               {navigationCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
             </Button>
             <span className="hidden text-muted-foreground sm:inline">学习空间</span>

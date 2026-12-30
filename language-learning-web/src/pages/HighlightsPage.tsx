@@ -198,7 +198,7 @@ function HighlightsView() {
   if (error) return <div className="p-10 text-center text-sm text-destructive">{error}</div>
   if (rows.length === 0) {
     return (
-      <Card className="mx-auto mt-16 max-w-md items-center px-6 py-10 text-center">
+      <Card className="mx-4 mt-8 max-w-md sm:mx-auto sm:mt-16 items-center px-6 py-10 text-center">
         <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary"><Highlighter className="size-6" /></span>
         <h2 className="text-xl font-semibold">你的收藏从这里开始</h2>
         <p className="text-base text-muted-foreground">先用 Words Highlight 插件在网页上划一些内容吧。</p>
@@ -223,11 +223,11 @@ function HighlightsView() {
           </div>
           <div className="relative w-full lg:w-80 xl:w-96">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input ref={searchInput} type="search" aria-label="搜索高亮" placeholder="搜索高亮的词语或短语" value={search} onChange={(event) => setSearch(event.target.value)} className="h-10 rounded-xl border-blue-100 bg-white pl-10 pr-10 shadow-sm" />
+            <Input ref={searchInput} type="search" aria-label="搜索高亮" placeholder="搜索高亮的词语或短语" value={search} onChange={(event) => setSearch(event.target.value)} className="h-11 rounded-xl sm:h-10 border-blue-100 bg-white pl-10 pr-10 shadow-sm" />
             {search && <Button type="button" size="icon-sm" variant="ghost" aria-label="清空搜索" onClick={() => setSearch('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"><X className="size-4" /></Button>}
           </div>
         </div>
-        <div role="tablist" aria-label="高亮查看方式" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100/80 p-1 sm:grid-cols-5">
+        <div role="tablist" aria-label="高亮查看方式" className="mt-3 flex gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 sm:grid sm:grid-cols-5">
           {TABS.map(({ id, label }, index) => (
             <button
               key={id}
@@ -247,7 +247,7 @@ function HighlightsView() {
                 setActiveTab(TABS[next].id)
                 document.getElementById(`highlight-tab-${TABS[next].id}`)?.focus()
               }}
-              className={`min-h-9 rounded-lg px-3 py-2 text-center text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${id === 'period' ? 'col-span-2 sm:col-span-1' : ''} ${activeTab === id ? 'bg-white text-primary shadow-sm ring-1 ring-primary/10' : 'text-muted-foreground hover:bg-white/70 hover:text-foreground'}`}
+              className={`min-h-11 shrink-0 rounded-lg px-3 py-2 whitespace-nowrap sm:min-h-9 text-center text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${activeTab === id ? 'bg-white text-primary shadow-sm ring-1 ring-primary/10' : 'text-muted-foreground hover:bg-white/70 hover:text-foreground'}`}
             >
               {label}
             </button>
@@ -343,7 +343,7 @@ function HighlightsView() {
           const groupWeek = activeTab === 'period' && viewMode === 'month' ? parseCollectionWeekKey(key) : null
           const groupMonth = activeTab === 'period' && viewMode === 'year' ? Number(key.split('M')[1]) : null
           return <Card key={key} className="gap-0 overflow-hidden py-0">
-            <header className="flex items-center justify-between gap-3 border-b bg-secondary/40 px-5 py-4">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-secondary/40 px-4 py-4 sm:gap-3 sm:px-5">
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-lg font-semibold">
                   {activeTab === 'url' ? (
@@ -361,14 +361,14 @@ function HighlightsView() {
             </header>
             <ul className="divide-y">
               {items.map((item) => (
-                <li key={item.id} className="space-y-3 px-5 py-5">
+                <li key={item.id} className="min-w-0 space-y-3 px-4 py-4 sm:px-5 sm:py-5">
                   <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <p className="min-w-0 flex-1 break-words text-lg leading-8 text-foreground">
+                    <p className="min-w-0 flex-1 text-base leading-7 text-foreground [overflow-wrap:anywhere] sm:text-lg sm:leading-8">
                       <mark style={getPluginHighlightStyle(item.color)} className="rounded px-0.5">
                         {item.exact}
                       </mark>
                     </p>
-                    <a href={item.page_url} target="_blank" rel="noreferrer" title={item.page_url} aria-label={`来源：${item.page_title || item.page_url}`} className="inline-flex min-w-0 max-w-full items-center gap-1 self-start text-sm text-primary hover:underline sm:ml-auto sm:max-w-[40%] sm:shrink-0">
+                    <a href={item.page_url} target="_blank" rel="noreferrer" title={item.page_url} aria-label={`来源：${item.page_title || item.page_url}`} className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 self-start sm:min-h-0 text-sm text-primary hover:underline sm:ml-auto sm:max-w-[40%] sm:shrink-0">
                       <span className="truncate">{activeTab === 'url' ? '打开原网页' : activeTab === 'title' ? item.page_url : item.page_title || item.page_url}</span><ArrowUpRight className="size-4 shrink-0" />
                     </a>
                   </div>
@@ -396,13 +396,13 @@ function HighlightsView() {
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/35" />
           <AlertDialog.Content
-            className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-5 text-card-foreground shadow-lg"
+            className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-5 text-card-foreground shadow-lg"
             onEscapeKeyDown={(event) => { if (deleting) event.preventDefault() }}
             onCloseAutoFocus={(event) => { event.preventDefault(); searchInput.current?.focus() }}
           >
             <AlertDialog.Title className="text-lg font-semibold">删除这条高亮？</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">这条高亮及其笔记、心得将从高亮列表中移除，并同步到插件。</AlertDialog.Description>
-            <p className="mt-3 max-h-32 overflow-y-auto break-words rounded-md bg-muted px-3 py-2 text-sm">{highlightToDelete?.exact}</p>
+            <p className="mt-3 max-h-32 overflow-y-auto rounded-md [overflow-wrap:anywhere] bg-muted px-3 py-2 text-sm">{highlightToDelete?.exact}</p>
             {deleteError && <p role="alert" className="mt-3 text-sm text-destructive">{deleteError}</p>}
             <div className="mt-4 flex justify-end gap-2">
               <AlertDialog.Cancel asChild><Button type="button" variant="outline" size="sm" disabled={deleting}>取消</Button></AlertDialog.Cancel>

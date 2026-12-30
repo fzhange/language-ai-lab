@@ -20,9 +20,27 @@ afterEach(() => {
   window.localStorage.removeItem('mentor-sidebar-collapsed')
   auth.user = { id: 'reader' }
   auth.accessToken = null
+  vi.unstubAllGlobals()
 })
 
 describe('Imagery conversation', () => {
+  it('keeps Enter as a newline on touch screens and sends with the explicit button', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    ask.mockImplementation(async ({ messages, onMessages }) => {
+      const result = [...messages, { type: 'ai', content: 'Consider the context.' }]
+      onMessages(result)
+      return result
+    })
+    render(<MentorPage />)
+    const input = screen.getByRole('textbox', { name: '向意境提问' })
+    await userEvent.type(input, 'First line{Enter}Second line')
+    expect(input).toHaveValue('First line\nSecond line')
+    expect(ask).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: '发送问题' }))
+    expect(await screen.findByText('Consider the context.')).toBeInTheDocument()
+    expect(ask.mock.calls[0][0].question.content).toBe('First line\nSecond line')
+  })
+
   it('restores the history panel width and keeps the selected thread open when the panel collapses', async () => {
     auth.accessToken = 'signed-in-session'
     list.mockResolvedValue({ threads: [{ thread_id: 'saved', extracted: { first_question: 'Saved question' } }], more: false })

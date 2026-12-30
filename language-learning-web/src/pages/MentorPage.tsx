@@ -121,7 +121,7 @@ function MentorHistory({ accessToken, activeId, revision, collapsed, width, onOp
       </aside>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35 lg:hidden" />
-        <Dialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[calc(100vw-3rem)] flex-col border-r bg-card shadow-xl outline-none lg:hidden">
+        <Dialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 flex w-72 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] max-w-[calc(100vw-3rem)] flex-col border-r bg-card shadow-xl outline-none lg:hidden">
           <div className="flex h-14 shrink-0 items-center justify-between border-b px-4">
             <Dialog.Title className="text-sm font-semibold">历史对话</Dialog.Title>
             <Dialog.Close asChild><Button variant="ghost" size="icon-sm" aria-label="关闭历史对话"><X /></Button></Dialog.Close>
@@ -308,7 +308,7 @@ function MentorConversation() {
 
   return (
     <Dialog.Root open={Boolean(accessToken && historyOpen)} onOpenChange={setHistoryOpen}>
-      <div ref={layoutRef} className="flex h-full min-h-0 overflow-hidden">
+      <div ref={layoutRef} className="flex h-full min-h-0 min-w-0 overflow-hidden">
         {accessToken && <MentorHistory accessToken={accessToken} activeId={activeId} revision={historyRevision} collapsed={historyCollapsed} width={sidebarWidth} onOpen={threadId => void openConversation(threadId)} onNew={newConversation} />}
         {accessToken && !historyCollapsed && <div
           {...separatorProps}
@@ -350,8 +350,8 @@ function MentorConversation() {
                   const text = messageText(message)
                   const { id } = message
                   const key = id ?? `${message.type}-${index}`
-                  if (message.type === 'human') return <div key={key} className="flex items-center justify-end gap-2">
-                    <div className="flex shrink-0 items-center">
+                  if (message.type === 'human') return <div key={key} className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:justify-end sm:gap-2">
+                    <div className="order-last flex shrink-0 items-center sm:order-first">
                       <CopyButton text={text} label="复制这条提问" />
                       {id && <Button type="button" variant="ghost" size="icon-xs" disabled={busy || opening || deleting}
                         aria-label="删除这一轮" title="删除这一轮" className="text-muted-foreground hover:text-destructive"
@@ -359,9 +359,9 @@ function MentorConversation() {
                         <Trash2 className="size-3.5" />
                       </Button>}
                     </div>
-                    <div className="min-w-0 max-w-[90%] rounded-2xl rounded-tr-sm bg-accent px-5 py-3 text-lg leading-8 whitespace-pre-wrap wrap-break-word">{text}</div>
+                    <div className="min-w-0 max-w-full rounded-2xl rounded-tr-sm bg-accent px-4 py-3 text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere] sm:max-w-[90%] sm:px-5 sm:text-lg sm:leading-8">{text}</div>
                   </div>
-                  if (message.type === 'ai' && text) return <article key={key} aria-label="导师回答" className="flex min-w-0 gap-3"><span className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full border bg-card text-primary"><Sparkles className="size-4" /></span><div className="min-w-0 flex-1 pt-1"><MarkdownView large>{text}</MarkdownView><div className="mt-1"><CopyButton text={text} label="复制这条回答" /></div></div></article>
+                  if (message.type === 'ai' && text) return <article key={key} aria-label="导师回答" className="flex min-w-0 gap-2 sm:gap-3"><span className="mt-1 flex size-6 shrink-0 items-center justify-center rounded-full border sm:size-8 bg-card text-primary"><Sparkles className="size-4" /></span><div className="min-w-0 flex-1 pt-1"><MarkdownView large>{text}</MarkdownView><div className="mt-1"><CopyButton text={text} label="复制这条回答" /></div></div></article>
                   return null
                 })}
                 {busy && <p role="status" className="flex items-center gap-2 pl-11 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />导师正在思考…</p>}
@@ -373,13 +373,13 @@ function MentorConversation() {
             )}
           </div>
 
-          <div className="shrink-0 border-t bg-card px-4 pt-4 pb-3 sm:px-8">
+          <div className="shrink-0 border-t bg-card px-3 pt-3 pb-2 sm:px-8 sm:pt-4 sm:pb-3">
             <form onSubmit={submit} className="mx-auto max-w-4xl">
-              <div className="flex items-end gap-3 rounded-2xl border bg-background px-4 py-3 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
-                <Textarea ref={input} value={question} maxLength={4000} onChange={event => setQuestion(event.target.value)} aria-label="向意境提问" placeholder="写下你的英语问题，或贴上一句想理解的英文…" rows={2} className="min-h-12 resize-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0" onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(question) } }} />
+              <div className="flex items-end gap-2 rounded-2xl border bg-background px-3 py-2 sm:gap-3 sm:px-4 sm:py-3 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
+                <Textarea ref={input} value={question} maxLength={4000} onChange={event => setQuestion(event.target.value)} aria-label="向意境提问" enterKeyHint="enter" placeholder="写下你的英语问题，或贴上一句想理解的英文…" rows={2} className="min-h-12 resize-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0" onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia?.('(pointer: coarse)').matches) { event.preventDefault(); send(question) } }} />
                 {busy ? <Button type="button" size="icon" variant="outline" aria-label="停止回答" onClick={() => request.current?.abort()}><Square className="size-4" /></Button> : <Button type="submit" size="icon" disabled={opening || !question.trim()} aria-label="发送问题" className="shrink-0 rounded-xl"><ArrowUp className="size-5" /></Button>}
               </div>
-              <p className="mt-2 text-center text-[11px] text-muted-foreground">Enter 发送 · Shift + Enter 换行 · 在例句与语境中理解英语</p>
+              <p className="mt-2 text-center text-[11px] text-muted-foreground"><span className="hidden sm:inline">Enter 发送 · Shift + Enter 换行 · </span><span className="sm:hidden">点按箭头发送 · </span>在例句与语境中理解英语</p>
             </form>
           </div>
 
@@ -390,7 +390,7 @@ function MentorConversation() {
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/35" />
           <AlertDialog.Content
-            className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-5 text-card-foreground shadow-lg"
+            className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-5 text-card-foreground shadow-lg"
             onEscapeKeyDown={event => { if (deleting) event.preventDefault() }}
             onCloseAutoFocus={event => { event.preventDefault(); input.current?.focus() }}
           >
