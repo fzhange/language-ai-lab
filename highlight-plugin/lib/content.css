@@ -213,7 +213,7 @@
 
 .whw-note-quote {
   position: relative;
-  font-size: 12px;
+  font-size: 14px;
   color: #6b7280;
   line-height: 1.5;
   padding: 7px 10px 7px 12px;
@@ -231,7 +231,7 @@
   gap: 5px;
 }
 .whw-field-label {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: #8a8f98;
   letter-spacing: 0.2px;
@@ -249,7 +249,7 @@
   border: 1px solid #dcdfe4;
   border-radius: 10px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.6;
   color: #1a1a1a;
   background: #fbfbfc;
@@ -278,7 +278,7 @@
 }
 .whw-note-actions .whw-btn {
   padding: 6px 14px;
-  font-size: 13px;
+  font-size: 14px;
   border-radius: 8px;
   border: 1px solid #e3e5e9;
   background: #fff;
@@ -307,7 +307,7 @@
   -webkit-backdrop-filter: blur(8px);
   color: #1a1a1a;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 12.5px;
+  font-size: 16px;
   line-height: 1.6;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 14px;
@@ -375,7 +375,7 @@
   background: #fff;
   color: #4a4f57;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1;
   padding: 5px 10px;
   border-radius: 8px;
@@ -430,7 +430,7 @@
   background: #ffffff;
   color: #1a1a1a;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.6;
   border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 14px;
@@ -470,7 +470,7 @@
 .whw-chat-title {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   user-select: none;
   -webkit-user-select: none;
@@ -479,7 +479,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 14px;
   color: #6b7280;
   font-style: italic;
   line-height: 1.5;
@@ -495,7 +495,7 @@
 .whw-chat.whw-ui .whw-chat-quote-text {
   flex: 1;
   min-width: 0;
-  font: italic 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font: italic 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 .whw-chat.whw-ui .whw-chat-pronounce {
   flex: 0 0 auto;
@@ -504,7 +504,7 @@
   border-radius: 7px;
   background: #edf3ff;
   color: #315dbb;
-  font: 600 11px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font: 600 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
   cursor: pointer;
 }
 .whw-chat.whw-ui .whw-chat-pronounce:hover { background: #dfe9ff; }
@@ -551,14 +551,14 @@
   max-width: 88%;
   padding: 8px 12px;
   border-radius: 12px;
-  font-size: 12.5px;
+  font-size: 16px;
   line-height: 1.6;
   word-break: break-word;
 }
 .whw-chat-msg p { margin: 0 0 6px; }
 .whw-chat-msg p:last-child { margin-bottom: 0; }
 .whw-chat-msg ul { padding-left: 18px; margin: 4px 0; }
-.whw-chat-msg h2, .whw-chat-msg h3 { font-size: 13px; margin: 8px 0 4px; }
+.whw-chat-msg h2, .whw-chat-msg h3 { font-size: 18px; margin: 8px 0 4px; }
 .whw-chat-msg blockquote {
   margin: 6px 0;
   padding: 4px 10px;
@@ -571,14 +571,14 @@
   background: #282c34;
   color: #e6e6e6;
   border-radius: 8px;
-  font-size: 11.5px;
+  font-size: 14px;
   line-height: 1.5;
   overflow-x: auto;
   white-space: pre;
 }
 .whw-chat-msg code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 14px;
 }
 .whw-chat-msg p code, .whw-chat-msg li code {
   background: rgba(0, 0, 0, 0.06);
@@ -586,7 +586,7 @@
   border-radius: 4px;
 }
 .whw-chat-user p code { background: rgba(255, 255, 255, 0.18); }
-.whw-chat-msg table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.whw-chat-msg table { border-collapse: collapse; margin: 6px 0; font-size: 15px; }
 .whw-chat-msg th, .whw-chat-msg td { border: 1px solid #e3e5e9; padding: 4px 8px; }
 .whw-chat-user {
   align-self: flex-end;
@@ -643,7 +643,7 @@
   border-radius: 10px;
   background: #fafbfe;
   color: #63718a;
-  font: 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 .whw-chat.whw-ui .whw-chat-activity > summary {
   display: flex;
@@ -654,7 +654,7 @@
   margin: 0;
   padding: 7px 12px;
   color: #475569;
-  font: 600 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font: 600 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
   list-style: none !important;
   cursor: pointer;
   user-select: none;
@@ -686,7 +686,7 @@
 .whw-chat.whw-ui .whw-chat-activity-status {
   margin-left: auto;
   color: #8a96a9;
-  font: 400 11px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font: 400 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 .whw-chat.whw-ui .whw-chat-activity > ol {
   box-sizing: border-box;
@@ -704,7 +704,7 @@
   margin: 0 0 7px;
   padding: 0;
   color: #68768d;
-  font: 400 11.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font: 400 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
   list-style: none !important;
 }
 .whw-chat.whw-ui .whw-chat-activity > ol > li:last-child { margin-bottom: 0; }
@@ -733,7 +733,7 @@
   border: none;
   background: transparent;
   color: #2f6bff;
-  font-size: 11px;
+  font-size: 14px;
   font-family: inherit;
   cursor: pointer;
   padding: 2px 0;
@@ -753,7 +753,7 @@
   border: 1px solid #dfe4ec;
   background: #fff;
   color: #4a4f57;
-  font-size: 11.5px;
+  font-size: 14px;
   padding: 4px 10px;
   border-radius: 999px;
   cursor: pointer;
@@ -775,7 +775,7 @@
   border: 1px solid #dcdfe4;
   border-radius: 10px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.5;
   outline: none;
   background: #fbfbfc;
@@ -794,7 +794,7 @@
   border: none;
   background: #2f6bff;
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
   padding: 8px 16px;
   border-radius: 10px;
   cursor: pointer;
