@@ -23,8 +23,7 @@ interface TextIndex {
 
 // 收集页面中参与高亮的所有文本节点，并拼成一段连续文本，
 // 记录每个节点在整段文本中的 [start, end) 区间。
-function collectTextNodes(): TextIndex {
-  const root = document.body;
+function collectTextNodes(root: Node | null = document.body): TextIndex {
   if (!root) return { text: '', nodes: [], startMap: new Map() };
 
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
@@ -143,6 +142,23 @@ export function quoteFromRange(range: Range): TextQuote | null {
   const prefix = text.slice(Math.max(0, startGlobal - CONTEXT_LEN), startGlobal);
   const suffix = text.slice(endGlobal, Math.min(text.length, endGlobal + CONTEXT_LEN));
   return { exact, prefix, suffix };
+}
+
+// 只从选区所在文本块取原句，避免把相邻标题、列表项拼进来。
+export function sentenceFromRange(range: Range): string {
+  const exact = range.toString().trim();
+  const container = range.commonAncestorContainer;
+  const element = container.nodeType === Node.ELEMENT_NODE ? container as Element : container.parentElement;
+  const block = element?.closest('p, li, blockquote, td, th, h1, h2, h3, h4, h5, h6, pre, div');
+  if (!block) return exact;
+  const { text, nodes, startMap } = collectTextNodes(block);
+  if (!nodes.length) return exact;
+  const start = pointToGlobal(range.startContainer, range.startOffset, nodes, startMap);
+  const end = pointToGlobal(range.endContainer, range.endOffset, nodes, startMap);
+  const sentences = new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text);
+  return [...sentences]
+    .filter(({ index, segment }) => index < end && index + segment.length > start)
+    .map(({ segment }) => segment).join('').trim() || exact;
 }
 
 // 强匹配校验：仅接受带上下文的命中（用于跨页找回误归档的高亮，

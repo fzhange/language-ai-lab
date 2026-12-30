@@ -60,12 +60,14 @@ async function setThreadId(highlightId: string, threadId: string): Promise<void>
 interface ChatContext {
   exact?: string;
   title?: string;
+  sentence?: string;
 }
 
-// 首轮把高亮原文包进 prompt 提供上下文；后续轮次直接发用户输入
+// 首轮提供高亮上下文；有原句时也补给旧会话，避免丢失语境。
 function buildChatPrompt(content: string, ctx: ChatContext, withContext: boolean): string {
-  if (!withContext || !ctx.exact) return content;
-  return `我在网页上高亮了这段内容（出自页面《${ctx.title || '未知页面'}》）：\n「${ctx.exact}」\n\n${content}`;
+  if (!ctx.exact || (!withContext && !ctx.sentence)) return content;
+  const sentence = ctx.sentence ? `\n原句：${ctx.sentence}` : '';
+  return `我在网页上高亮了这段内容（出自页面《${ctx.title || '未知页面'}》）：\n「${ctx.exact}」${sentence}\n\n${content}`;
 }
 
 async function ensureChatThread(highlightId: string): Promise<{ threadId: string; first: boolean }> {

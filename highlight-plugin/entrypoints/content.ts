@@ -1,7 +1,7 @@
 import { defineContentScript } from 'wxt/sandbox';
 import '../lib/content.css';
 import { COLORS, COLOR_CSS, DEFAULT_COLOR, hexToRgba } from '../lib/colors';
-import { quoteFromRange, rangeFromQuote, quoteMatchesStrict } from '../lib/anchor';
+import { quoteFromRange, rangeFromQuote, quoteMatchesStrict, sentenceFromRange } from '../lib/anchor';
 import { renderMarkdown } from '../lib/markdown';
 import { SITE_BLOCKLIST_KEY, getDisabledSites, isSiteDisabled } from '../lib/site-blocklist';
 import type { AgentActivity } from '../lib/ai';
@@ -1200,6 +1200,7 @@ export default defineContentScript({
       if (!id) return;
       const h = getHighlight(id);
       if (!h) return;
+      const range = rangeMap.get(id)?.range;
       const session = chatSession;
       appendChatMsg('user', text);
       const progress = document.createElement('details');
@@ -1292,7 +1293,11 @@ export default defineContentScript({
         type: 'aiChatStream',
         highlightId: id,
         content: text,
-        context: { exact: h.exact, title: h.title }
+        context: {
+          exact: h.exact,
+          title: h.title,
+          sentence: range ? sentenceFromRange(range) : h.exact
+        }
       });
     }
 
