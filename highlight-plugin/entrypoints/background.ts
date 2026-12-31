@@ -4,7 +4,7 @@ import { SITE_BLOCKLIST_KEY, getDisabledSites, isSiteDisabled } from '../lib/sit
 import type { HighlightItem } from '../lib/types';
 import * as store from '../lib/sync-store';
 import { pingAiService, createThread, runOnThread, streamOnThread, getThreadMessages } from '../lib/ai';
-import { signIn, signUp, signOut, getAuthState, saveChatTurn, fetchChatMessages, listChatThreads } from '../lib/supabase';
+import { signIn, signUp, signOut, sendEmailOtp, verifyEmailOtp, getAuthState, saveChatTurn, fetchChatMessages, listChatThreads } from '../lib/supabase';
 
 // Service worker：本地缓存 + Supabase 云端同步（Supabase Auth 邮箱登录）。
 async function handleLoad(url: string) {
@@ -219,6 +219,8 @@ export default defineBackground(() => {
           case 'syncState': sendResponse(await handleSyncState()); break;
           case 'authSignIn': sendResponse(await signIn(msg.email, msg.password)); break;
           case 'authSignUp': sendResponse(await signUp(msg.email, msg.password)); break;
+          case 'authSendOtp': sendResponse(await sendEmailOtp(msg.email)); break;
+          case 'authVerifyOtp': sendResponse(await verifyEmailOtp(msg.email, msg.token)); break;
           case 'authSignOut': sendResponse(await signOut()); break;
           case 'aiPing': sendResponse(await pingAiService()); break;
           case 'aiChat': sendResponse(await handleAiChat(msg)); break;

@@ -82,6 +82,92 @@ function showAccMsg(text: string, isError = true) {
   msg.style.color = isError ? '#c0392b' : '#2e7d32';
 }
 
+function hideAccMsg() {
+  document.getElementById('accMsg')!.hidden = true;
+}
+
+let otpTimer: ReturnType<typeof setInterval> | undefined;
+let otpCooldown = 0;
+
+function startOtpCooldown(seconds: number) {
+  const btn = document.getElementById('accSendOtp') as HTMLButtonElement;
+  clearInterval(otpTimer);
+  otpCooldown = seconds;
+  const render = () => {
+    if (otpCooldown > 0) {
+      btn.disabled = true;
+      btn.textContent = `重新发送（${otpCooldown}s）`;
+    } else {
+      btn.disabled = false;
+      btn.textContent = '重新发送验证码';
+      clearInterval(otpTimer);
+      otpTimer = undefined;
+    }
+  };
+  render();
+  otpTimer = setInterval(() => {
+    otpCooldown -= 1;
+    render();
+  }, 1000);
+}
+
+async function sendOtp() {
+  if (otpCooldown > 0) return;
+  const input = document.getElementById('accOtpEmail') as HTMLInputElement;
+  const email = input.value.trim();
+  if (!email) { showAccMsg('请输入邮箱'); return; }
+  const btn = document.getElementById('accSendOtp') as HTMLButtonElement;
+  btn.disabled = true;
+  btn.textContent = '发送中…';
+  const resp = await send<{ ok: boolean; error?: string }>({ type: 'authSendOtp', email });
+  if (!resp) {
+    btn.disabled = false;
+    btn.textContent = '发送验证码';
+    showAccMsg('请求失败');
+    return;
+  }
+  if (!resp.ok) {
+    btn.disabled = false;
+    btn.textContent = '发送验证码';
+    showAccMsg(resp.error || '发送验证码失败');
+    return;
+  }
+  const verifyEl = document.getElementById('accOtpVerify')!;
+  verifyEl.hidden = false;
+  const codeInput = document.getElementById('accOtpCode') as HTMLInputElement;
+  codeInput.value = '';
+  codeInput.focus();
+  showAccMsg('验证码已发送，请查收邮箱（10 分钟内有效）。', false);
+  startOtpCooldown(60);
+}
+
+async function verifyOtp() {
+  const email = (document.getElementById('accOtpEmail') as HTMLInputElement).value.trim();
+  const code = (document.getElementById('accOtpCode') as HTMLInputElement).value.trim();
+  if (!email) { showAccMsg('请先输入邮箱'); return; }
+  if (!/^\d{6,10}$/.test(code)) { showAccMsg('请输入邮箱中的数字验证码'); return; }
+  const btn = document.getElementById('accVerifyOtp') as HTMLButtonElement;
+  btn.disabled = true;
+  btn.textContent = '验证中…';
+  const resp = await send<{ ok: boolean; error?: string }>({ type: 'authVerifyOtp', email, token: code });
+  btn.disabled = false;
+  btn.textContent = '验证并登录';
+  if (!resp) { showAccMsg('请求失败'); return; }
+  if (!resp.ok) { showAccMsg(resp.error || '验证失败'); return; }
+  showAccMsg('登录成功', false);
+  // 登录成功后立即同步一次
+  await send({ type: 'syncNow' });
+  await refreshAccount();
+  await loadData();
+}
+
+function togglePasswordForm(showPassword: boolean) {
+  (document.getElementById('accCodeForm') as HTMLElement).hidden = showPassword;
+  (document.getElementById('accPasswordForm') as HTMLElement).hidden = !showPassword;
+  document.getElementById('accTogglePassword')!.textContent = showPassword ? '使用邮箱验证码登录' : '使用密码登录或注册';
+  hideAccMsg();
+}
+
 async function doAuth(kind: 'signIn' | 'signUp') {
   const email = (document.getElementById('accEmail') as HTMLInputElement).value.trim();
   const password = (document.getElementById('accPassword') as HTMLInputElement).value;
@@ -376,6 +462,18 @@ importFile.addEventListener('change', async () => {
 });
 
 /* ----------------------- 账号按钮事件 ----------------------- */
+document.getElementById('accSendOtp')!.addEventListener('click', () => { void sendOtp(); });
+document.getElementById('accVerifyOtp')!.addEventListener('click', () => { void verifyOtp(); });
+document.getElementById('accTogglePassword')!.addEventListener('click', () => {
+  const passwordVisible = !(document.getElementById('accPasswordForm') as HTMLElement).hidden;
+  togglePasswordForm(!passwordVisible);
+});
+document.getElementById('accOtpEmail')!.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') void sendOtp();
+});
+document.getElementById('accOtpCode')!.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') void verifyOtp();
+});
 document.getElementById('accSignIn')!.addEventListener('click', () => doAuth('signIn'));
 document.getElementById('accSignUp')!.addEventListener('click', () => doAuth('signUp'));
 document.getElementById('accSignOut')!.addEventListener('click', doSignOut);

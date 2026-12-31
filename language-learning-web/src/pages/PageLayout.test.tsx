@@ -8,6 +8,9 @@ import type { ReactNode } from 'react'
 import type { HighlightRow } from '../lib/supabase'
 
 const auth = vi.hoisted(() => ({ user: { id: 'reader' } as { id: string } | null, supabaseReady: true }))
+const login = vi.hoisted(() => ({
+  signInWithOtp: vi.fn(), verifyOtp: vi.fn(), signInWithPassword: vi.fn(), signUp: vi.fn(),
+}))
 const highlights = vi.hoisted(() => ({
   rows: [{ id: 'one', user_id: 'reader', page_url: 'https://example.com', page_title: 'Example',
     exact: 'An important sentence.', color: '#ffddcc', note: 'A note', insight: '', prefix: '', suffix: '' }] as HighlightRow[],
@@ -21,6 +24,7 @@ vi.mock('../lib/auth', () => ({
 }))
 vi.mock('../lib/supabase', () => ({
   supabase: {
+    auth: login,
     from: () => ({
       select: () => ({
         is: () => ({
@@ -59,6 +63,10 @@ afterEach(() => {
   vi.restoreAllMocks()
   auth.user = { id: 'reader' }
   auth.supabaseReady = true
+  login.signInWithOtp.mockReset().mockResolvedValue({ error: null })
+  login.verifyOtp.mockReset().mockResolvedValue({ error: null })
+  login.signInWithPassword.mockReset().mockResolvedValue({ error: null })
+  login.signUp.mockReset().mockResolvedValue({ error: null })
   highlights.rows = [{ id: 'one', user_id: 'reader', page_url: 'https://example.com', page_title: 'Example',
     exact: 'An important sentence.', color: '#ffddcc', note: 'A note', insight: '', prefix: '', suffix: '' }]
   highlights.sortColumns.length = 0
@@ -348,6 +356,36 @@ describe('page readability', () => {
     render(<AuthGate><div>Signed in</div></AuthGate>)
     expect(screen.getByText('邮箱')).toHaveClass('text-base')
     expect(screen.getByText('邮箱').closest('.max-w-sm')).not.toBeNull()
+  })
+
+  it('sends an email code and verifies it to sign in without a password', async () => {
+    auth.user = null
+    render(<AuthGate><div>Signed in</div></AuthGate>)
+    expect(screen.queryByLabelText('验证码')).toBeNull()
+    await userEvent.type(screen.getByLabelText('邮箱'), 'reader@example.com')
+    await userEvent.click(screen.getByRole('button', { name: '发送验证码' }))
+    await waitFor(() => expect(login.signInWithOtp).toHaveBeenCalledWith({ email: 'reader@example.com', options: { shouldCreateUser: true } }))
+    expect(await screen.findByText('验证码已发送，请查收邮箱（10 分钟内有效）。')).toBeInTheDocument()
+    await userEvent.type(await screen.findByLabelText('验证码'), '123456')
+    await userEvent.click(screen.getByRole('button', { name: '验证并登录' }))
+    await waitFor(() => expect(login.verifyOtp).toHaveBeenCalledWith({ email: 'reader@example.com', token: '123456', type: 'email' }))
+    expect(login.signInWithPassword).not.toHaveBeenCalled()
+  })
+
+  it('shows email code errors and keeps the password form as a fallback', async () => {
+    auth.user = null
+    login.signInWithOtp.mockResolvedValue({ error: { message: '发送过于频繁' } })
+    render(<AuthGate><div>Signed in</div></AuthGate>)
+    await userEvent.type(screen.getByLabelText('邮箱'), 'reader@example.com')
+    await userEvent.click(screen.getByRole('button', { name: '发送验证码' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('发送过于频繁')
+    expect(screen.queryByLabelText('验证码')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '使用密码登录或注册' }))
+    await userEvent.type(screen.getByLabelText('密码'), 'secret1')
+    await userEvent.click(screen.getByRole('button', { name: '登录' }))
+    await waitFor(() => expect(login.signInWithPassword).toHaveBeenCalledWith({ email: 'reader@example.com', password: 'secret1' }))
+    await userEvent.click(screen.getByRole('button', { name: '使用邮箱验证码登录' }))
+    expect(screen.getByRole('button', { name: '发送验证码' })).toBeInTheDocument()
   })
 })
 

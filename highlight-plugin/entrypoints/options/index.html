@@ -30,15 +30,28 @@
       <div class="acc-login" id="accLogin">
         <div class="acc-title">云同步</div>
         <p class="acc-desc">登录后高亮在多台设备间自动同步（Supabase）。</p>
-        <div class="acc-form">
+        <div class="acc-form" id="accCodeForm">
+          <input type="email" id="accOtpEmail" placeholder="邮箱" autocomplete="email" />
+          <div class="acc-btns">
+            <button class="btn primary" id="accSendOtp">发送验证码</button>
+          </div>
+          <div id="accOtpVerify" hidden>
+            <input type="text" id="accOtpCode" placeholder="邮箱中的数字验证码" inputmode="numeric" autocomplete="one-time-code" maxlength="10" />
+            <div class="acc-btns">
+              <button class="btn primary" id="accVerifyOtp">验证并登录</button>
+            </div>
+          </div>
+        </div>
+        <button class="acc-link" id="accTogglePassword" type="button">使用密码登录或注册</button>
+        <div class="acc-form" id="accPasswordForm" hidden>
           <input type="email" id="accEmail" placeholder="邮箱" autocomplete="email" />
           <input type="password" id="accPassword" placeholder="密码（至少 6 位）" autocomplete="current-password" />
           <div class="acc-btns">
             <button class="btn primary" id="accSignIn">登录</button>
             <button class="btn" id="accSignUp">注册</button>
           </div>
-          <div class="acc-msg" id="accMsg" hidden></div>
         </div>
+        <div class="acc-msg" id="accMsg" hidden></div>
       </div>
       <!-- 已登录 -->
       <div class="acc-user" id="accUser" hidden>

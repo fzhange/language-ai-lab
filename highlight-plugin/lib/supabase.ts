@@ -84,6 +84,21 @@ export async function signOut() {
   return { ok: true };
 }
 
+// 发送邮箱验证码（免密登录；不存在账号时自动创建）
+export async function sendEmailOtp(email: string) {
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+// 校验邮箱验证码并建立会话
+export async function verifyEmailOtp(email: string, token: string) {
+  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) return { ok: false, error: error.message };
+  if (!data.session) return { ok: false, error: '验证码无效或已过期' };
+  return { ok: true, email: data.session.user.email || email };
+}
+
 async function getUserId(): Promise<string | null> {
   const state = await getAuthState();
   return state.userId;
