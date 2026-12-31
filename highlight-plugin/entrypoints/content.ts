@@ -33,6 +33,7 @@ export default defineContentScript({
 
     let highlights: HighlightItem[] = [];
     const rangeMap = new Map<string, RangeInfo>();
+    const draftSelections = new Map<string, { item: HighlightItem; range: Range }>();
     let toolbar: HTMLDivElement | null = null;
     let toolbarMode: 'create' | 'edit' = 'create';
     let pendingRange: Range | null = null;
@@ -245,6 +246,7 @@ export default defineContentScript({
       if (chatPanel && !chatPanel.hasAttribute('hidden')) closeChat();
       document.querySelector('.whw-reload-banner')?.remove();
       highlights = [];
+      draftSelections.clear();
       rangeMap.clear();
       clearBadges();
       if (supported) COLORS.forEach((color) => CSS.highlights.delete('whw-' + color.id));
@@ -274,9 +276,19 @@ export default defineContentScript({
       sendRuntimeMessage({ type: 'save', url: currentUrl(), highlights });
     }
 
-    function addHighlight(range: Range, color: string): string | null {
+    function addHighlight(range: Range, color: string, temporary = false): string | null {
       const quote = quoteFromRange(range);
       if (!quote) return null;
+      const existing = [...highlights, ...Array.from(draftSelections.values(), ({ item }) => item)].find((h) => {
+        const savedRange = rangeMap.get(h.id)?.range || draftSelections.get(h.id)?.range;
+        return (h.exact === quote.exact && h.prefix === quote.prefix && h.suffix === quote.suffix)
+          || (savedRange && savedRange.compareBoundaryPoints(Range.START_TO_END, range) > 0
+            && savedRange.compareBoundaryPoints(Range.END_TO_START, range) < 0);
+      });
+      if (existing) {
+        if (!temporary && draftSelections.has(existing.id)) saveHighlight(existing);
+        return existing.id;
+      }
       const item: HighlightItem = {
         id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now() + Math.random()),
         color,
@@ -288,35 +300,41 @@ export default defineContentScript({
         title: document.title,
         createdAt: Date.now()
       };
-      highlights.push(item);
-      persist();
-      renderAll();
+      if (temporary) draftSelections.set(item.id, { item, range: range.cloneRange() });
+      else saveHighlight(item);
       return item.id;
     }
 
-    function updateColor(id: string, color: string) {
-      const h = highlights.find((x) => x.id === id);
-      if (!h) return;
-      h.color = color;
+    function saveHighlight(item: HighlightItem) {
+      if (!highlights.some((h) => h.id === item.id)) highlights.push(item);
+      draftSelections.delete(item.id);
       persist();
       renderAll();
+      if (editingId === item.id) updateToolbarState(item.color);
+    }
+
+    function updateColor(id: string, color: string) {
+      const h = getHighlight(id);
+      if (!h) return;
+      h.color = color;
+      saveHighlight(h);
     }
 
     function updateNote(id: string, note: string, insight: string) {
-      const h = highlights.find((x) => x.id === id);
+      const h = getHighlight(id);
       if (!h) return;
       h.note = note;
       h.insight = insight;
       h.updatedAt = Date.now();
-      persist();
-      renderAll();
+      if (!draftSelections.has(id) || note.trim() || insight.trim()) saveHighlight(h);
     }
 
     function getHighlight(id: string): HighlightItem | null {
-      return highlights.find((x) => x.id === id) || null;
+      return highlights.find((x) => x.id === id) || draftSelections.get(id)?.item || null;
     }
 
     function removeHighlight(id: string) {
+      draftSelections.delete(id);
       const before = highlights.length;
       highlights = highlights.filter((x) => x.id !== id);
       if (highlights.length !== before) {
@@ -327,6 +345,7 @@ export default defineContentScript({
 
     function clearPage() {
       highlights = [];
+      draftSelections.clear();
       persist();
       renderAll();
     }
@@ -381,6 +400,19 @@ export default defineContentScript({
       actions.className = 'whw-toolbar-actions';
       bar.appendChild(actions);
 
+      const highlightBtn = document.createElement('button');
+      highlightBtn.className = 'whw-btn';
+      highlightBtn.textContent = '高亮';
+      highlightBtn.title = '高亮所选文字';
+      highlightBtn.dataset.role = 'highlight';
+      highlightBtn.addEventListener('mousedown', (e) => e.preventDefault());
+      highlightBtn.addEventListener('click', () => {
+        const id = prepareSelection();
+        const h = id ? getHighlight(id) : null;
+        if (h) updateColor(h.id, h.color);
+      });
+      actions.appendChild(highlightBtn);
+
       const noteBtn = document.createElement('button');
       noteBtn.className = 'whw-btn';
       noteBtn.textContent = '笔记';
@@ -395,22 +427,10 @@ export default defineContentScript({
       chatBtn.className = 'whw-btn whw-chat-action';
       chatBtn.textContent = '✨ 问 AI';
       chatBtn.dataset.role = 'chat';
-      chatBtn.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        // 新建态：先用上次的颜色落一条高亮，再打开追问抽屉
-        if (toolbarMode === 'create' && pendingRange) {
-          const id = addHighlight(pendingRange, lastColor);
-          const sel = window.getSelection();
-          if (sel) sel.removeAllRanges();
-          if (!id) { hideToolbar(); return; }
-          editingId = id;
-          pendingRange = null;
-          toolbarMode = 'edit';
-          updateToolbarState(lastColor);
-          openChat(id);
-          return;
-        }
-        if (toolbarMode === 'edit' && editingId) openChat(editingId);
+      chatBtn.addEventListener('mousedown', (e) => e.preventDefault());
+      chatBtn.addEventListener('click', () => {
+        const id = prepareSelection();
+        if (id) openChat(id);
       });
       actions.appendChild(chatBtn);
 
@@ -556,19 +576,12 @@ export default defineContentScript({
     function onSwatch(color: string) {
       rememberColor(color);
       if (toolbarMode === 'create' && pendingRange) {
-        const id = addHighlight(pendingRange, color);
-        const sel = window.getSelection();
-        if (sel) sel.removeAllRanges();
-        // 新建后切到编辑态，方便紧接着加笔记
-        if (id) {
-          editingId = id;
-          pendingRange = null;
-          toolbarMode = 'edit';
-          updateToolbarState(color);
-          return;
-        }
+        updateToolbarState(color);
+        return;
       } else if (toolbarMode === 'edit' && editingId) {
-        updateColor(editingId, color);
+        const draft = draftSelections.get(editingId);
+        if (draft) draft.item.color = color;
+        else updateColor(editingId, color);
         updateToolbarState(color);
         // 若笔记面板正打开，点缀色跟随新颜色
         const panel = toolbar && toolbar.querySelector<HTMLElement>('[data-role="note-panel"]');
@@ -578,19 +591,24 @@ export default defineContentScript({
       hideToolbar();
     }
 
-    // 点「笔记」：新建态先落一个默认色高亮，再打开面板
-    function onNoteButton() {
+    // 提问和编辑笔记先保留临时选区，主动高亮或保存内容时才落盘。
+    function prepareSelection(): string | null {
       if (toolbarMode === 'create' && pendingRange) {
-        const id = addHighlight(pendingRange, DEFAULT_COLOR);
+        const id = addHighlight(pendingRange, lastColor, true);
         const sel = window.getSelection();
         if (sel) sel.removeAllRanges();
-        if (!id) { hideToolbar(); return; }
+        if (!id) { hideToolbar(); return null; }
         editingId = id;
         pendingRange = null;
         toolbarMode = 'edit';
-        updateToolbarState(DEFAULT_COLOR);
+        updateToolbarState(getHighlight(id)?.color || lastColor);
       }
-      if (editingId) openNotePanel(editingId);
+      return editingId;
+    }
+
+    function onNoteButton() {
+      const id = prepareSelection();
+      if (id) openNotePanel(id);
     }
 
     function openNotePanel(id: string) {
@@ -642,8 +660,15 @@ export default defineContentScript({
     function updateToolbarState(activeColor: string | null) {
       if (!toolbar) return;
       const delBtn = toolbar.querySelector<HTMLElement>('[data-role="delete"]');
+      const highlightBtn = toolbar.querySelector<HTMLButtonElement>('[data-role="highlight"]');
       const noteBtn = toolbar.querySelector<HTMLElement>('[data-role="note"]');
-      if (delBtn) delBtn.style.display = toolbarMode === 'edit' ? '' : 'none';
+      const highlighted = !!editingId && highlights.some((h) => h.id === editingId);
+      if (delBtn) delBtn.style.display = highlighted ? '' : 'none';
+      if (highlightBtn) {
+        highlightBtn.textContent = highlighted ? '已高亮' : '高亮';
+        highlightBtn.disabled = highlighted;
+        highlightBtn.setAttribute('aria-pressed', String(highlighted));
+      }
       if (noteBtn) {
         const h = editingId ? getHighlight(editingId) : null;
         const hasContent = h && ((h.note && h.note.trim()) || (h.insight && h.insight.trim()));
@@ -694,7 +719,7 @@ export default defineContentScript({
         const range = sel.getRangeAt(0);
         pendingRange = range.cloneRange();
         editingId = null;
-        showToolbar('create', null);
+        showToolbar('create', lastColor);
       }, 0);
     }
 
@@ -1200,7 +1225,7 @@ export default defineContentScript({
       if (!id) return;
       const h = getHighlight(id);
       if (!h) return;
-      const range = rangeMap.get(id)?.range;
+      const range = rangeMap.get(id)?.range || draftSelections.get(id)?.range;
       const session = chatSession;
       appendChatMsg('user', text);
       const progress = document.createElement('details');
@@ -1513,6 +1538,7 @@ export default defineContentScript({
       hideTooltipNow();
       closeChat();
       highlights = [];
+      draftSelections.clear();
       renderAll();
       load();
       setTimeout(reclaimForeignHighlights, 2500);
