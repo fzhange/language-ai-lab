@@ -8,8 +8,9 @@ import type { HighlightRow } from '../lib/supabase'
 
 const db = vi.hoisted(() => ({
   rows: [] as HighlightRow[], ranges: [] as number[][],
-  updates: [] as { deleted_at: string }[], filters: [] as [string, string][], tables: [] as string[],
-  remove: vi.fn(),
+  updates: [] as Record<string, string>[], filters: [] as [string, string][], tables: [] as string[],
+  lastUpdate: null as Record<string, string> | null,
+  remove: vi.fn(), save: vi.fn(),
 }))
 const auth = vi.hoisted(() => ({ user: { id: 'reader' }, supabaseReady: true }))
 vi.mock('../lib/auth', () => ({ useAuth: () => auth }))
@@ -21,9 +22,9 @@ vi.mock('../lib/supabase', () => ({
         select: () => query,
         is: () => query,
         order: () => query,
-        update: (values: { deleted_at: string }) => { db.updates.push(values); return query },
+        update: (values: Record<string, string>) => { db.updates.push(values); db.lastUpdate = values; return query },
         eq: (column: string, value: string) => { db.filters.push([column, value]); return query },
-        maybeSingle: () => db.remove(),
+        maybeSingle: () => db.lastUpdate && 'deleted_at' in db.lastUpdate ? db.remove() : db.save(),
         range: (start: number, end: number) => {
           db.ranges.push([start, end])
           return Promise.resolve({ data: db.rows.slice(start, end + 1), error: null })
@@ -38,7 +39,7 @@ import { HighlightsPage } from './HighlightsPage'
 
 function highlight(id: string, createdAt: string | undefined, overrides: Partial<HighlightRow> = {}): HighlightRow {
   return { id, user_id: 'reader', page_url: `https://example.org/${id}`, page_title: `Source ${id}`, exact: id,
-    color: '#fff3d6', prefix: '', suffix: '', note: '', insight: '', created_at: createdAt, ...overrides }
+    color: 'yellow', prefix: '', suffix: '', note: '', insight: '', created_at: createdAt, ...overrides }
 }
 
 function week(key: string) {
@@ -53,7 +54,9 @@ beforeEach(() => {
   db.updates.length = 0
   db.filters.length = 0
   db.tables.length = 0
+  db.lastUpdate = null
   db.remove.mockReset().mockResolvedValue({ data: { id: 'Current phrase' }, error: null })
+  db.save.mockReset().mockResolvedValue({ data: { id: 'Current phrase' }, error: null })
   auth.user = { id: 'reader' }
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs() })
@@ -161,6 +164,110 @@ describe('highlight removal', () => {
     expect(screen.getByText('Another reader phrase', { selector: 'mark' })).toBeInTheDocument()
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '确认删除' })).toBeEnabled()
+  })
+})
+
+describe('highlight editing', () => {
+  it('prefills the note, insight and color and cancels without sending an update', async () => {
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '编辑高亮：Current phrase' }))
+    const dialog = screen.getByRole('dialog', { name: '编辑高亮' })
+    expect(dialog).toHaveAccessibleDescription('修改这条高亮的笔记、心得与颜色，保存后同步到插件。')
+    expect(within(dialog).getByRole('textbox', { name: '笔记' })).toHaveValue('Why this wording fits.')
+    expect(within(dialog).getByRole('textbox', { name: '心得' })).toHaveValue('My understanding.')
+    expect(within(dialog).getByRole('button', { name: '高亮颜色：黄' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(dialog).getByRole('button', { name: '高亮颜色：蓝' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(within(dialog).getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('dialog', { name: '编辑高亮' })).toBeNull()
+    expect(screen.getByRole('searchbox', { name: '搜索高亮' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: '编辑高亮：Current phrase' }))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: '编辑高亮' })).toBeNull()
+    expect(db.updates).toEqual([])
+    expect(screen.getByText('Current phrase', { selector: 'mark' })).toBeInTheDocument()
+  })
+
+  it.each(['按周期', '按网址', '按标题', '按时间', '高亮频次'])('saves note, insight and color from %s and updates every view', async (tab) => {
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('tab', { name: tab }))
+    if (tab === '高亮频次') await userEvent.click(screen.getByRole('button', { name: /^[0-9]+ Current phrase/ }))
+    await userEvent.click(screen.getByRole('button', { name: '编辑高亮：Current phrase' }))
+    const dialog = screen.getByRole('dialog', { name: '编辑高亮' })
+    const note = within(dialog).getByRole('textbox', { name: '笔记' })
+    const insight = within(dialog).getByRole('textbox', { name: '心得' })
+    await userEvent.clear(note)
+    await userEvent.type(note, 'New note')
+    await userEvent.clear(insight)
+    await userEvent.type(insight, 'New insight')
+    await userEvent.click(within(dialog).getByRole('button', { name: '高亮颜色：蓝' }))
+    expect(within(dialog).getByRole('button', { name: '高亮颜色：蓝' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+    expect(screen.queryByRole('dialog', { name: '编辑高亮' })).toBeNull()
+    expect(db.updates).toEqual([{ note: 'New note', insight: 'New insight', color: 'blue', updated_at: new Date().toISOString() }])
+    expect(db.filters).toEqual([['id', 'Current phrase'], ['user_id', 'reader']])
+    expect(db.tables).toEqual(['whw_highlights', 'whw_highlights'])
+    expect(screen.getByText('New note')).toBeInTheDocument()
+    expect(screen.getByText('New insight')).toBeInTheDocument()
+    expect(screen.getByText('Current phrase', { selector: 'mark' })).toHaveStyle({ backgroundColor: '#a6d3f7' })
+    await userEvent.click(screen.getByRole('tab', { name: tab === '按周期' ? '按网址' : '按周期' }))
+    expect(screen.getByText('New note')).toBeInTheDocument()
+    expect(screen.getByText('New insight')).toBeInTheDocument()
+    expect(screen.getByText('Current phrase', { selector: 'mark' })).toHaveStyle({ backgroundColor: '#a6d3f7' })
+  })
+
+  it('saves with Ctrl+Enter and keeps the updated content in the frequency view', async () => {
+    db.rows.push(highlight('Another occurrence', '2026-11-22T12:00:00', { exact: 'Current phrase' }))
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('tab', { name: '高亮频次' }))
+    await userEvent.click(screen.getByRole('button', { name: /^1 Current phrase/ }))
+    const currentRecord = screen.getByText('Source Current phrase').parentElement!.parentElement!
+    await userEvent.click(within(currentRecord).getByRole('button', { name: '编辑高亮：Current phrase' }))
+    const dialog = screen.getByRole('dialog', { name: '编辑高亮' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: '笔记' }), ' — clarified')
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    expect(screen.queryByRole('dialog', { name: '编辑高亮' })).toBeNull()
+    expect(db.updates).toEqual([{ note: 'Why this wording fits. — clarified', insight: 'My understanding.', color: 'yellow', updated_at: new Date().toISOString() }])
+    expect(within(currentRecord).getByText('Why this wording fits. — clarified')).toBeInTheDocument()
+    const otherRecord = screen.getByText('Source Another occurrence').parentElement!.parentElement!
+    expect(within(otherRecord).queryByText('Why this wording fits. — clarified')).toBeNull()
+    expect(screen.getByText('Source Another occurrence')).toBeInTheDocument()
+  })
+
+  it.each(['server', 'missing', 'network'])('keeps the edit dialog open and allows a retry after a %s failure', async (failure) => {
+    if (failure === 'network') db.save.mockRejectedValueOnce(new Error('网络连接失败'))
+    else db.save.mockResolvedValueOnce({ data: null, error: failure === 'server' ? { message: '没有更新权限' } : null })
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '编辑高亮：Current phrase' }))
+    const dialog = screen.getByRole('dialog', { name: '编辑高亮' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: '笔记' }), ' retry')
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(failure === 'network' ? '网络连接失败' : failure === 'server' ? '没有更新权限' : '未能保存这条高亮，请刷新后重试。')
+    expect(screen.getByRole('dialog', { name: '编辑高亮' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('textbox', { name: '笔记' })).toHaveValue('Why this wording fits. retry')
+    expect(screen.getByText('Why this wording fits.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '保存' })).toBeEnabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+    expect(screen.queryByRole('dialog', { name: '编辑高亮' })).toBeNull()
+    expect(screen.getByText('Why this wording fits. retry')).toBeInTheDocument()
+  })
+
+  it('blocks duplicate saves and dismissal while an edit is pending', async () => {
+    let finish!: (result: { data: { id: string }; error: null }) => void
+    db.save.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '编辑高亮：Current phrase' }))
+    const dialog = screen.getByRole('dialog', { name: '编辑高亮' })
+    await userEvent.type(within(dialog).getByRole('textbox', { name: '笔记' }), ' pending')
+    await userEvent.dblClick(within(dialog).getByRole('button', { name: '保存' }))
+    expect(within(dialog).getByRole('button', { name: '正在保存…' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: '取消' })).toBeDisabled()
+    expect(within(dialog).getByRole('textbox', { name: '笔记' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: '编辑高亮' })).toBeInTheDocument()
+    expect(db.save).toHaveBeenCalledTimes(1)
+    await act(async () => { finish({ data: { id: 'Current phrase' }, error: null }) })
+    expect(screen.queryByRole('dialog', { name: '编辑高亮' })).toBeNull()
+    expect(screen.getByText('Why this wording fits. pending')).toBeInTheDocument()
   })
 })
 

@@ -1,8 +1,8 @@
-/** 我的高亮页：查看和删除 Supabase whw_highlights，按周期、网址、标题、日期或高亮频次回顾。 */
+/** 我的高亮页：查看、编辑和删除 Supabase whw_highlights，按周期、网址、标题、日期或高亮频次回顾。 */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronDown, ChevronRight, Highlighter, Search, Trash2, X } from 'lucide-react'
-import { AlertDialog } from 'radix-ui'
+import { ArrowUpRight, ChevronDown, ChevronRight, Highlighter, Pencil, Search, Trash2, X } from 'lucide-react'
+import { AlertDialog, Dialog } from 'radix-ui'
 
 import { MarkdownView } from '../components/MarkdownView'
 import { HighlightPeriodNavigation, type HighlightPeriodViewMode } from '../components/HighlightPeriodNavigation'
@@ -10,9 +10,10 @@ import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Input } from '../components/ui/input'
+import { Textarea } from '../components/ui/textarea'
 import { useAuth } from '../lib/auth'
 import { collectionWeekForDate, collectionWeeksInMonth, formatCollectionWeekRange, parseCollectionWeekKey } from '../lib/collection-weeks'
-import { getPluginHighlightStyle } from '../lib/highlight-colors'
+import { getPluginHighlightStyle, PLUGIN_HIGHLIGHT_COLOR_OPTIONS } from '../lib/highlight-colors'
 import { supabase, type HighlightRow } from '../lib/supabase'
 
 type HighlightTab = 'period' | 'url' | 'title' | 'time' | 'frequency'
@@ -59,6 +60,12 @@ function HighlightsView() {
   const [highlightToDelete, setHighlightToDelete] = useState<HighlightRow | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  const [highlightToEdit, setHighlightToEdit] = useState<HighlightRow | null>(null)
+  const [editNote, setEditNote] = useState('')
+  const [editInsight, setEditInsight] = useState('')
+  const [editColor, setEditColor] = useState('yellow')
+  const [saving, setSaving] = useState(false)
+  const [editError, setEditError] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -110,6 +117,40 @@ function HighlightsView() {
       setDeleteError(cause instanceof Error ? cause.message : '暂时无法删除高亮，请重试。')
     } finally {
       setDeleting(false)
+    }
+  }
+
+  function openHighlightEditor(item: HighlightRow) {
+    setHighlightToEdit(item)
+    setEditNote(item.note ?? '')
+    setEditInsight(item.insight ?? '')
+    setEditColor(item.color)
+    setEditError('')
+  }
+
+  async function saveHighlightEdit() {
+    if (!supabase || !user || !highlightToEdit || saving) return
+    setSaving(true)
+    setEditError('')
+    try {
+      const updatedAt = new Date().toISOString()
+      const { data, error } = await supabase
+        .from('whw_highlights')
+        .update({ note: editNote, insight: editInsight, color: editColor, updated_at: updatedAt })
+        .eq('id', highlightToEdit.id)
+        .eq('user_id', user.id)
+        .select('id')
+        .maybeSingle()
+      if (error) throw new Error(error.message)
+      if (!data) throw new Error('未能保存这条高亮，请刷新后重试。')
+      setRows((current) => current.map((row) => row.id === highlightToEdit.id
+        ? { ...row, note: editNote, insight: editInsight, color: editColor, updated_at: updatedAt }
+        : row))
+      setHighlightToEdit(null)
+    } catch (cause) {
+      setEditError(cause instanceof Error ? cause.message : '暂时无法保存高亮，请重试。')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -327,7 +368,10 @@ function HighlightsView() {
                               {item.insight && <div className="border-l-2 border-amber-400 pl-3"><span className="font-semibold text-foreground">心得：</span><MarkdownView compact>{item.insight}</MarkdownView></div>}
                               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                                 <a href={item.page_url} target="_blank" rel="noreferrer" aria-label={`来源：${item.page_title || item.page_url}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">打开原网页<ArrowUpRight className="size-4" /></a>
-                                <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="ml-auto text-muted-foreground hover:text-destructive" onClick={() => { setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
+                                <div className="ml-auto flex items-center gap-1">
+                                  <Button type="button" size="icon-sm" variant="ghost" disabled={saving} aria-label={'编辑高亮：' + item.exact} title="编辑高亮" className="text-muted-foreground hover:text-primary" onClick={() => openHighlightEditor(item)}><Pencil /></Button>
+                                  <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="text-muted-foreground hover:text-destructive" onClick={() => { setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
+                                </div>
                               </div>
                             </div>
                           ))}
@@ -384,7 +428,10 @@ function HighlightsView() {
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <span>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</span>
-                    <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="text-muted-foreground hover:text-destructive" onClick={() => { setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
+                    <div className="flex items-center gap-1">
+                      <Button type="button" size="icon-sm" variant="ghost" disabled={saving} aria-label={'编辑高亮：' + item.exact} title="编辑高亮" className="text-muted-foreground hover:text-primary" onClick={() => openHighlightEditor(item)}><Pencil /></Button>
+                      <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="text-muted-foreground hover:text-destructive" onClick={() => { setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
+                    </div>
                   </div>
                 </li>
               ))}
@@ -411,6 +458,61 @@ function HighlightsView() {
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>
+      <Dialog.Root open={highlightToEdit !== null} onOpenChange={(open) => { if (!open && !saving) setHighlightToEdit(null) }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35" />
+          <Dialog.Content
+            className="fixed top-1/2 left-1/2 z-50 flex h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[120rem] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-card p-5 text-card-foreground shadow-lg sm:p-8"
+            onEscapeKeyDown={(event) => { if (saving) event.preventDefault() }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault()
+                void saveHighlightEdit()
+              }
+            }}
+            onCloseAutoFocus={(event) => { event.preventDefault(); searchInput.current?.focus() }}
+          >
+            <Dialog.Title className="text-2xl font-semibold">编辑高亮</Dialog.Title>
+            <Dialog.Description className="mt-2 text-base text-muted-foreground">修改这条高亮的笔记、心得与颜色，保存后同步到插件。</Dialog.Description>
+            <p className="mt-4 rounded-md bg-muted px-4 py-3 text-base leading-relaxed [overflow-wrap:anywhere]">
+              <mark style={getPluginHighlightStyle(editColor)} className="rounded px-0.5">{highlightToEdit?.exact}</mark>
+            </p>
+            <fieldset className="mt-5" disabled={saving}>
+              <legend className="text-base font-medium">高亮颜色</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {PLUGIN_HIGHLIGHT_COLOR_OPTIONS.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-label={`高亮颜色：${label}`}
+                    aria-pressed={editColor === id}
+                    title={label}
+                    onClick={() => setEditColor(id)}
+                    style={getPluginHighlightStyle(id)}
+                    className={`size-8 rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${editColor === id ? 'border-foreground' : 'border-transparent'}`}
+                  />
+                ))}
+              </div>
+            </fieldset>
+            <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4">
+              <label className="flex min-h-0 flex-1 flex-col text-base font-medium">
+                笔记
+                <Textarea value={editNote} onChange={(event) => setEditNote(event.target.value)} rows={4} disabled={saving} placeholder="这段的翻译、词义、用法……" className="mt-1 min-h-24 flex-1 resize-none bg-white text-base leading-relaxed sm:text-lg" />
+              </label>
+              <label className="flex min-h-0 flex-1 flex-col text-base font-medium">
+                心得
+                <Textarea value={editInsight} onChange={(event) => setEditInsight(event.target.value)} rows={4} disabled={saving} placeholder="这个概念让你想到什么？你的理解、联想、疑问……" className="mt-1 min-h-24 flex-1 resize-none bg-white text-base leading-relaxed sm:text-lg" />
+              </label>
+            </div>
+            {editError && <p role="alert" className="mt-3 shrink-0 text-sm text-destructive">{editError}</p>}
+            <div className="mt-5 flex shrink-0 items-center justify-end gap-2">
+              <span className="mr-auto text-xs text-muted-foreground">⌘/Ctrl + Enter 保存</span>
+              <Dialog.Close asChild><Button type="button" variant="outline" disabled={saving}>取消</Button></Dialog.Close>
+              <Button type="button" disabled={saving} onClick={() => void saveHighlightEdit()}>{saving ? '正在保存…' : '保存'}</Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   )
 }
