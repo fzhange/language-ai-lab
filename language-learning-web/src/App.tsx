@@ -1,6 +1,7 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { lazy, Suspense, useEffect } from 'react'
-import { BookOpenText, Bookmark, ChevronRight, GraduationCap, Highlighter, LogOut, MessageCircle, PanelLeftClose, PanelLeftOpen, Sparkles, UserRound } from 'lucide-react'
+import { BookOpenText, Bookmark, ChevronRight, Highlighter, LogOut, MessageCircle, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react'
+import { Bot } from 'botkin'
 
 import { AuthGate } from './components/AuthGate'
 import { Button } from './components/ui/button'
@@ -34,8 +35,8 @@ function Shell() {
     <div className="flex h-dvh min-w-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:flex-row">
       <nav id="main-navigation" aria-label="主导航" className={`order-last flex w-full shrink-0 flex-col border-t bg-card px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:order-first md:border-t-0 md:border-r md:px-3 md:py-6 ${navigationCollapsed ? 'md:w-18' : 'md:w-60'}`}>
         <div className={`hidden items-center gap-3 md:mb-10 md:flex ${navigationCollapsed ? 'justify-center' : 'px-2'}`}>
-          <span title="Language Lab" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">
-            <GraduationCap className="size-5" />
+          <span title="Language Lab" className="flex size-10 shrink-0 items-center justify-center">
+            <Bot name="Pip" size={64} follow={false} className="pip-bot shrink-0" label="" />
           </span>
           <div className={navigationCollapsed ? 'sr-only' : 'min-w-0'}>
             <h1 className="text-base font-bold tracking-tight">Language Lab</h1>
@@ -70,7 +71,7 @@ function Shell() {
         <div className={`mt-auto hidden border-t pt-5 md:block ${navigationCollapsed ? '' : 'px-2'}`}>
           {supabaseReady && user ? (
             <div className={`flex items-center gap-2 ${navigationCollapsed ? 'flex-col' : ''}`}>
-              <span title={user.email} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary"><UserRound className="size-4" /></span>
+              <span title={user.email} className="flex size-8 shrink-0 items-center justify-center"><Bot name="Sunny" size={48} follow={false} className="pip-bot shrink-0" label="" /></span>
               <span className={navigationCollapsed ? 'sr-only' : 'min-w-0 flex-1 truncate text-xs text-muted-foreground'} title={user.email}>{user.email}</span>
               <Button variant="ghost" size="icon" className="size-8" aria-label="退出登录" title="退出登录" onClick={() => void signOut()}><LogOut /></Button>
             </div>

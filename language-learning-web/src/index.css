@@ -1,9 +1,13 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
 @plugin '@tailwindcss/typography';
 
 @theme inline {
-  --font-sans: 'Comic Sans MS', 'Comic Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter', 'PingFang SC', ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -34,25 +38,25 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.18 0 0);
+  --radius: 0.875rem;
+  --background: #f8f9fd;
+  --foreground: #20283e;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.18 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.18 0 0);
-  --primary: oklch(0.546 0.245 262.881);
+  --primary: #2b63d9;
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.97 0 0);
+  --secondary: #f2f4fb;
   --secondary-foreground: oklch(0.23 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.52 0 0);
-  --accent: oklch(0.955 0.02 263);
-  --accent-foreground: oklch(0.38 0.19 263);
+  --muted: #f0f3fa;
+  --muted-foreground: #647089;
+  --accent: #eaf0ff;
+  --accent-foreground: #234fa9;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0 0);
-  --input: oklch(0.92 0 0);
-  --ring: oklch(0.546 0.245 262.881);
+  --border: #e2e7f2;
+  --input: #dbe2f0;
+  --ring: #2b63d9;
   --chart-1: oklch(0.546 0.245 262.881);
   --chart-2: oklch(0.62 0.2 255);
   --chart-3: oklch(0.7 0.15 250);
@@ -87,6 +91,14 @@
 }
 
 @layer components {
+  .pip-bot svg { display: block; width: 100%; height: 100%; }
+  #main-navigation { background: #fff; }
+  #main-navigation a[aria-current='page'] { background: #2b63d9; color: white; box-shadow: 0 4px 12px #2b63d926; }
+  #main-navigation a:nth-child(2):not([aria-current]) > svg { color: #b27812; }
+  #main-navigation a:nth-child(3):not([aria-current]) > svg { color: #8661c0; }
+  #main-navigation a:nth-child(4):not([aria-current]) > svg { color: #218474; }
+  .lab-login { border-top: 4px solid #2b63d9; box-shadow: 0 20px 70px #294a8d14; }
+  [data-slot='card'] { box-shadow: 0 3px 16px #294a8d08; }
   .prose { min-width: 0; overflow-wrap: anywhere; }
   .prose pre, .prose table { max-width: 100%; overflow-x: auto; }
   .prose table { display: block; }

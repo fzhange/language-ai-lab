@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowRightLeft, BookOpen, Check, Clipboard, Copy, LoaderCircle, Send, Settings2, Square, Volume2, X } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, Check, Clipboard, Copy, LoaderCircle, Send, Settings2, Square, Volume2, X } from 'lucide-react'
+import { Bot } from 'botkin'
 import * as Tooltip from '@radix-ui/react-tooltip'
-import mark from '../assets/mark.svg'
 import { detectLanguage } from './language'
 import IconButton from './IconButton'
 import MentorTurn from './MentorTurn'
@@ -376,7 +376,7 @@ export default function App() {
   return (
     <Tooltip.Provider delayDuration={300}><main className="app">
       <header className="titlebar">
-        <div className="brand"><img src={mark} alt="" /><h1>Translate</h1></div>
+        <div className="brand"><Bot name="Pip" size={62} follow={false} className="pip-bot" label="" /><div><h1>Translate</h1><span className="brand-caption">Understand, don't memorize.</span></div></div>
         <IconButton className="icon-button" label="Settings" disabled={!settings || busy} onClick={() => {
           setDraftUrl(settings!.serviceUrl); setSettingsError(''); dialog.current?.showModal()
           desktop?.getAccessibilityPermission().then(setAccessibilityGranted).catch(() => {})
@@ -430,13 +430,18 @@ export default function App() {
           </section>
 
           <section className="pane result-pane" aria-label="Mentor explanation">
-            <div className="pane-header"><span className="mentor-label"><BookOpen size={15} />Language mentor</span>
+            <div className="pane-header"><span className="mentor-label"><Bot name="Pip" size={38} state={error ? 'error' : busy ? result ? 'speaking' : 'thinking' : 'idle'} follow={false} className="pip-bot" label="" />Language mentor</span>
               <IconButton className="icon-button conversation-copy" label={copied ? 'Conversation copied' : 'Copy conversation'} disabled={!latestAnswer || busy || !desktop} onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}<span>{copied ? 'Copied' : 'Copy all'}</span></IconButton>
             </div>
             <div ref={answerScroll} className={`translation-output ${!latestAnswer ? 'empty' : ''}`} aria-busy={busy} onScroll={() => {
               const el = answerScroll.current!
               followAnswer.current = el.scrollHeight - el.scrollTop - el.clientHeight < 70
             }}>
+              {!busy && !latestAnswer && !translation && <div className="mentor-welcome">
+                <div className="mentor-welcome-bot"><Bot name="Pip" size={144} className="pip-bot" label="" /></div>
+                <h2>A little curiosity.<br />A clearer meaning.</h2>
+                <p>Bring a word or a sentence.<br />Let's understand it in context.</p>
+              </div>}
               {source === 'en' && (busy || translation || latestAnswer) && <section className="direct-translation" aria-label="Chinese translation">
                 <div className="direct-translation-header"><h2>Translation</h2>
                   <IconButton className="icon-button" label={translationCopied ? 'Translation copied' : 'Copy Chinese translation'} disabled={!desktop || !translationComplete || !translation} onClick={() => void copyTranslation()}>
@@ -458,6 +463,7 @@ export default function App() {
                 ? <MentorTurn key={`pending-${requestId.current}`} text={result} number={Math.ceil(history.length / 2) + 1} disabled={!desktop || busy} streaming={busy} partial={!busy} onCopy={copyTurn} />
                 : busy
                   ? <div className="mentor-skeleton" role="status" aria-label="Writing explanation">
+                      <Bot name="Pip" state="thinking" size={56} follow={false} className="pip-bot" label="" />
                       <span className="skeleton-line skeleton-heading" style={{ width: '38%' }} />
                       <span className="skeleton-line" style={{ width: '94%' }} />
                       <span className="skeleton-line" style={{ width: '88%' }} />

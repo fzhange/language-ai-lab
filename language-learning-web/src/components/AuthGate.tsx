@@ -1,7 +1,8 @@
 /** 登录门：Supabase 已配置时要求邮箱登录（邮箱验证码优先，保留密码登录/注册）；未配置时放行知识库阅读。 */
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { GraduationCap, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
+import { Bot } from 'botkin'
 
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
@@ -125,9 +126,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-6 sm:py-10">
-      <Card className="w-full max-w-sm gap-4 py-8 shadow-lg shadow-primary/5">
+      <Card className="lab-login w-full max-w-sm gap-4 py-8 shadow-lg shadow-primary/5">
         <CardHeader className="gap-3 text-center">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><GraduationCap className="size-6" /></span>
+          <span className="mx-auto"><Bot name="Pip" size={104} className="pip-bot" label="" /></span>
           <CardTitle className="text-2xl tracking-tight">Language Lab</CardTitle>
           <CardDescription>与浏览器插件共用同一账号，继续你的学习旅程。</CardDescription>
         </CardHeader>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown, ChevronRight, Highlighter, Pencil, Search, Trash2, X } from 'lucide-react'
+import { Bot } from 'botkin'
 import { AlertDialog, Dialog } from 'radix-ui'
 
 import { MarkdownView } from '../components/MarkdownView'
@@ -240,7 +241,7 @@ function HighlightsView() {
   if (rows.length === 0) {
     return (
       <Card className="mx-4 mt-8 max-w-md sm:mx-auto sm:mt-16 items-center px-6 py-10 text-center">
-        <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary"><Highlighter className="size-6" /></span>
+        <Bot name="Fern" size={88} follow={false} className="pip-bot shrink-0" label="" />
         <h2 className="text-xl font-semibold">你的收藏从这里开始</h2>
         <p className="text-base text-muted-foreground">先用 Words Highlight 插件在网页上划一些内容吧。</p>
       </Card>
@@ -252,7 +253,7 @@ function HighlightsView() {
       <section aria-label="高亮浏览工具" className="rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50/70 p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Highlighter className="size-5" /></span>
+            <Bot name="Fern" size={64} className="pip-bot shrink-0" label="" />
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-semibold tracking-tight">我的高亮</h2>
               <p className="text-sm text-muted-foreground">按周、月、年回顾阅读中的词句与理解</p>

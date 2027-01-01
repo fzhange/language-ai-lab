@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { MentorMessage } from '../lib/mentor'
+vi.mock('botkin', () => ({ Bot: () => null }))
 
 const auth = vi.hoisted(() => ({ user: { id: 'reader' } as { id: string } | null, accessToken: null as string | null }))
 const { ask, create, list, read, remove } = vi.hoisted(() => ({ ask: vi.fn(), create: vi.fn(), list: vi.fn(), read: vi.fn(), remove: vi.fn() }))

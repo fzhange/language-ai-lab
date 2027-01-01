@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowUp, Check, Copy, History, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Sparkles, Square, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, Copy, History, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Square, Trash2, X } from 'lucide-react'
+import { Bot } from 'botkin'
 import { AlertDialog, Dialog } from 'radix-ui'
 import { useAuth } from '../lib/auth'
 import { askMentor, boundedHistory, createMentorThread, deleteMentorTurn, listMentorThreads, messageText, readMentorThread, withoutMentorTurn, type MentorMessage, type MentorQuestion, type MentorThread } from '../lib/mentor'
@@ -340,6 +341,7 @@ function MentorConversation() {
             {messages.length === 0 ? (
               <div className="min-h-full">
                 <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-6 py-12 text-center">
+                  <div className="mb-6"><Bot name="Pip" size={176} className="pip-bot" label="" /></div>
                   <h2 className="text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">让语言，看得见。</h2>
                   <p className="mt-4 max-w-xl text-base leading-8 text-muted-foreground">一个词的含义，藏在它的来处与场景里。<br className="hidden sm:block" />把你的问题带来，我们一起把它还原成具体、鲜活的画面。</p>
                 </div>
@@ -361,10 +363,10 @@ function MentorConversation() {
                     </div>
                     <div className="min-w-0 max-w-full rounded-2xl rounded-tr-sm bg-accent px-4 py-3 text-base leading-7 whitespace-pre-wrap [overflow-wrap:anywhere] sm:max-w-[90%] sm:px-5 sm:text-lg sm:leading-8">{text}</div>
                   </div>
-                  if (message.type === 'ai' && text) return <article key={key} aria-label="导师回答" className="flex min-w-0 gap-2 sm:gap-3"><span className="mt-1 flex size-6 shrink-0 items-center justify-center rounded-full border sm:size-8 bg-card text-primary"><Sparkles className="size-4" /></span><div className="min-w-0 flex-1 pt-1"><MarkdownView large>{text}</MarkdownView><div className="mt-1"><CopyButton text={text} label="复制这条回答" /></div></div></article>
+                  if (message.type === 'ai' && text) return <article key={key} aria-label="导师回答" className="flex min-w-0 gap-2 sm:gap-3"><Bot name="Pip" size={48} state={busy && message === messages.at(-1) ? 'speaking' : 'idle'} follow={false} className="pip-bot shrink-0" label="" /><div className="min-w-0 flex-1 pt-1"><MarkdownView large>{text}</MarkdownView><div className="mt-1"><CopyButton text={text} label="复制这条回答" /></div></div></article>
                   return null
                 })}
-                {busy && <p role="status" className="flex items-center gap-2 pl-11 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />导师正在思考…</p>}
+                {busy && <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Bot name="Pip" size={44} state="thinking" follow={false} className="pip-bot shrink-0" label="" />导师正在思考…</div>}
                 {(error || failedQuestion) && <div className="rounded-xl border border-destructive/15 bg-card p-4">
                   <p role={error ? 'alert' : undefined} className="text-sm text-muted-foreground">{error ?? '上一条提问尚未完成。'}</p>
                   {failedQuestion && <Button variant="ghost" size="sm" className="mt-2" disabled={opening} onClick={() => send(failedQuestion.content, failedQuestion)}><RefreshCw className="size-3.5" />重新回答</Button>}

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { Bookmark, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Inbox, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Inbox, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Bot } from 'botkin'
 import { Dialog, Popover } from 'radix-ui'
 
 import { CollectionEditor } from '../components/CollectionEditor'
@@ -361,7 +362,7 @@ function CollectionsView({ user }: { user: User }) {
     <div className="mx-auto w-full min-w-0 max-w-[96rem] space-y-5 px-4 py-4 pb-8 sm:space-y-6 sm:px-6 sm:py-8">
       <header className="flex flex-wrap items-center justify-between gap-5">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent sm:size-12 text-primary"><Bookmark className="size-6" /></span>
+          <Bot name="Jelly" size={72} className="pip-bot shrink-0" label="" />
           <div className="min-w-0"><h1 className="text-xl sm:text-2xl font-semibold tracking-tight">我的收藏</h1><p className="mt-1 text-sm text-muted-foreground">按周整理收藏，按月、按年回顾理解与发现。</p></div>
         </div>
         <Button type="button" onClick={startNew} disabled={pending} className="w-full sm:w-auto"><Plus />新增收藏</Button>
@@ -469,10 +470,10 @@ function CollectionsView({ user }: { user: User }) {
 
         {selectedWeekKey && selectedSummary && <div className="rounded-lg bg-accent px-5 py-4"><p className="text-sm font-semibold text-primary">本周总结</p><p className="mt-2 whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere] text-muted-foreground">{selectedSummary}</p></div>}
 
-        {(loadingRows || loadingArchive) && rows.length === 0 ? <p className="py-14 text-center text-muted-foreground">加载中…</p> : rows.length === 0 ? <div className="flex flex-col items-center gap-3 border-y py-14 text-center"><Bookmark className="size-6 text-muted-foreground" /><div><h3 className="font-semibold">{selectedWeekKey ? '本周还没有收藏' : '没有未分类收藏'}</h3><p className="mt-1 text-sm text-muted-foreground">{selectedWeekKey ? '把这一周值得留下的内容收进来。' : '所有收藏都已经整理好了。'}</p></div>{selectedWeekKey && <Button type="button" onClick={startNew}><Plus />添加到本周</Button>}</div> : renderCollectionRows(rows)}
+        {(loadingRows || loadingArchive) && rows.length === 0 ? <p className="py-14 text-center text-muted-foreground">加载中…</p> : rows.length === 0 ? <div className="flex flex-col items-center gap-3 border-y py-14 text-center"><Bot name="Jelly" size={80} follow={false} className="pip-bot shrink-0" label="" /><div><h3 className="font-semibold">{selectedWeekKey ? '本周还没有收藏' : '没有未分类收藏'}</h3><p className="mt-1 text-sm text-muted-foreground">{selectedWeekKey ? '把这一周值得留下的内容收进来。' : '所有收藏都已经整理好了。'}</p></div>{selectedWeekKey && <Button type="button" onClick={startNew}><Plus />添加到本周</Button>}</div> : renderCollectionRows(rows)}
       </section> : <section aria-label={viewMode === 'month' ? '月度收藏' : '年度收藏'} className="space-y-6">
         <header><h2 className="text-2xl font-semibold">{year} 年{viewMode === 'month' ? ` ${month} 月` : ''}</h2><p className="mt-1 text-sm text-muted-foreground">{rows.length} 篇收藏 · {viewMode === 'month' ? '按周回顾' : '按月回顾'}（未分类不计入）</p></header>
-        {loadingRows && rows.length === 0 ? <p className="py-14 text-center text-muted-foreground">加载中…</p> : rows.length === 0 ? <div className="flex flex-col items-center gap-3 border-y py-14 text-center"><Bookmark className="size-6 text-muted-foreground" /><div><h3 className="font-semibold">{viewMode === 'month' ? '本月还没有收藏' : '本年还没有收藏'}</h3><p className="mt-1 text-sm text-muted-foreground">按周记录值得回顾的发现，再来这里集中阅读。</p></div></div> : <div className="space-y-10">
+        {loadingRows && rows.length === 0 ? <p className="py-14 text-center text-muted-foreground">加载中…</p> : rows.length === 0 ? <div className="flex flex-col items-center gap-3 border-y py-14 text-center"><Bot name="Jelly" size={80} follow={false} className="pip-bot shrink-0" label="" /><div><h3 className="font-semibold">{viewMode === 'month' ? '本月还没有收藏' : '本年还没有收藏'}</h3><p className="mt-1 text-sm text-muted-foreground">按周记录值得回顾的发现，再来这里集中阅读。</p></div></div> : <div className="space-y-10">
           {viewMode === 'month' ? weeks.map((week) => {
             const items = rows.filter((row) => row.week_key === week.key)
             if (!items.length) return null

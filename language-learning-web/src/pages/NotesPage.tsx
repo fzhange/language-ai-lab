@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { BookOpenText, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Bot } from 'botkin'
 
 import { MarkdownView } from '../components/MarkdownView'
 import { Badge } from '../components/ui/badge'
@@ -110,7 +111,7 @@ export function NotesPage() {
         className={`hidden shrink-0 overflow-y-auto border-r bg-card md:block md:w-[var(--notes-sidebar-width)] ${directoryCollapsed ? 'p-2' : 'p-5'}`}
       >
         <div className={`flex items-center justify-between gap-2 ${directoryCollapsed ? 'md:justify-center' : 'mb-5'}`}>
-          <h2 className={`flex min-w-0 items-center gap-2 text-lg font-semibold ${directoryCollapsed ? 'md:sr-only' : ''}`}><BookOpenText className="size-4 shrink-0 text-primary" /><span className="truncate">知识目录</span></h2>
+          <h2 className={`flex min-w-0 items-center gap-2 text-lg font-semibold ${directoryCollapsed ? 'md:sr-only' : ''}`}><Bot name="Professor" size={38} follow={false} className="pip-bot shrink-0" label="" /><span className="truncate">知识目录</span></h2>
           {!directoryCollapsed && <Badge variant="secondary" className="ml-auto shrink-0">{notes.length} 篇</Badge>}
           <Button variant="ghost" size="icon-sm" aria-label={directoryCollapsed ? '展开知识目录' : '收起知识目录'} title={directoryCollapsed ? '展开知识目录' : '收起知识目录'} aria-expanded={!directoryCollapsed} aria-controls="notes-directory-content" onClick={() => setDirectoryCollapsed((current) => !current)}>
             {directoryCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
