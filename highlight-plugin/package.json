@@ -14,12 +14,16 @@
   },
   "devDependencies": {
     "@types/chrome": "^0.0.270",
+    "@types/react-dom": "^19.3.0",
     "typescript": "^5.5.4",
     "wxt": "^0.19.13"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
+    "botkin": "^0.1.1",
     "dompurify": "^3.4.15",
-    "marked": "^18.0.13"
+    "marked": "^18.0.13",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
