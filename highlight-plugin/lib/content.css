@@ -427,14 +427,14 @@
   z-index: 2147483647;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: linear-gradient(180deg, #f5f8ff 0%, #ffffff 28%);
   color: #1a1a1a;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
   line-height: 1.6;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  border-radius: 14px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid #e3e8f7;
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(43, 99, 217, 0.14), 0 2px 10px rgba(20, 22, 31, 0.05);
   overflow: hidden;
   animation: whw-drawer-in 0.18s ease-out;
 }
@@ -457,21 +457,27 @@
 }
 .whw-chat-resizer:hover,
 .whw-chat-resizer.active {
-  background: rgba(47, 107, 255, 0.35);
+  background: rgba(43, 99, 217, 0.35);
 }
 
 .whw-chat-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid #f0f0f2;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #edf3ff 0%, #f4efff 100%);
+  border-bottom: 1px solid #e3e8f7;
 }
 .whw-chat-title {
   flex: 1;
   min-width: 0;
-  font-size: 16px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #1f2a52;
+  letter-spacing: 0.01em;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -480,15 +486,17 @@
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  color: #6b7280;
+  color: #52607f;
   font-style: italic;
   line-height: 1.5;
   word-break: break-word;
-  border-left: 3px solid #f5a97f;
-  padding: 8px 14px 8px 11px;
-  margin: 10px 12px 0;
-  background: #fafafb;
-  border-radius: 0 8px 8px 0;
+  padding: 9px 12px;
+  margin: 12px 12px 0;
+  background: #ffffff;
+  border: 1px solid #e6eaf6;
+  border-left: 3px solid #ffc928;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(43, 99, 217, 0.06);
   max-height: 64px;
   overflow: hidden;
 }
@@ -499,16 +507,16 @@
 }
 .whw-chat.whw-ui .whw-chat-pronounce {
   flex: 0 0 auto;
-  padding: 4px 10px;
+  padding: 4px 11px;
   border: 1px solid #d4e1fa;
-  border-radius: 7px;
+  border-radius: 999px;
   background: #edf3ff;
-  color: #315dbb;
+  color: #2b63d9;
   font: 600 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
   cursor: pointer;
 }
 .whw-chat.whw-ui .whw-chat-pronounce:hover { background: #dfe9ff; }
-.whw-chat.whw-ui .whw-chat-pronounce:focus-visible { outline: 2px solid #2f6bff; outline-offset: 2px; }
+.whw-chat.whw-ui .whw-chat-pronounce:focus-visible { outline: 2px solid #2b63d9; outline-offset: 2px; }
 .whw-chat.whw-ui .whw-chat-pronounce[aria-pressed="true"] { background: #dbe8ff; }
 .whw-chat.whw-ui .whw-chat-pronounce:disabled { opacity: 0.5; cursor: not-allowed; }
 .whw-chat-speech-status {
@@ -521,38 +529,44 @@
 }
 .whw-chat-close {
   flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
-  background: transparent;
-  color: #9aa0a8;
+  background: rgba(255, 255, 255, 0.65);
+  color: #7a86a8;
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 6px;
+  padding: 0;
+  border-radius: 9px;
 }
-.whw-chat-close:hover { background: rgba(0, 0, 0, 0.06); color: #1a1a1a; }
+.whw-chat-close:hover { background: #ffffff; color: #1f2a52; }
 
 .whw-chat-msgs {
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px;
+  padding: 14px 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   min-height: 120px;
   user-select: text;
   -webkit-user-select: text;
 }
-.whw-chat-msgs::-webkit-scrollbar { width: 4px; }
-.whw-chat-msgs::-webkit-scrollbar-thumb { background: #d5d9de; border-radius: 4px; }
+.whw-chat-msgs::-webkit-scrollbar { width: 5px; }
+.whw-chat-msgs::-webkit-scrollbar-thumb { background: #d6ddf2; border-radius: 5px; }
+.whw-chat-msgs::-webkit-scrollbar-thumb:hover { background: #bfc9e8; }
 
 .whw-chat-msg {
-  max-width: 88%;
-  padding: 8px 12px;
-  border-radius: 12px;
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 16px;
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.65;
   word-break: break-word;
 }
 .whw-chat-msg p { margin: 0 0 6px; }
@@ -562,15 +576,15 @@
 .whw-chat-msg blockquote {
   margin: 6px 0;
   padding: 4px 10px;
-  border-left: 3px solid #e3e5e9;
+  border-left: 3px solid #dbe4ff;
   color: #555;
 }
 .whw-chat-msg pre {
   margin: 6px 0;
   padding: 8px 10px;
-  background: #282c34;
+  background: #1e2438;
   color: #e6e6e6;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 14px;
   line-height: 1.5;
   overflow-x: auto;
@@ -581,7 +595,7 @@
   font-size: 14px;
 }
 .whw-chat-msg p code, .whw-chat-msg li code {
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(43, 99, 217, 0.08);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -590,141 +604,76 @@
 .whw-chat-msg th, .whw-chat-msg td { border: 1px solid #e3e5e9; padding: 4px 8px; }
 .whw-chat-user {
   align-self: flex-end;
-  background: #2f6bff;
+  background: linear-gradient(135deg, #2b63d9 0%, #4f7ff0 100%);
   color: #fff;
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 6px;
   white-space: pre-wrap;
+  box-shadow: 0 6px 16px rgba(43, 99, 217, 0.22);
 }
 .whw-chat-assistant {
+  position: relative;
   align-self: flex-start;
-  background: #f2f3f5;
+  margin-left: 36px;
+  background: #ffffff;
   color: #1a1a1a;
-  border-bottom-left-radius: 4px;
+  border: 1px solid #e6eaf6;
+  border-bottom-left-radius: 6px;
+  box-shadow: 0 4px 14px rgba(20, 22, 31, 0.05);
+}
+.whw-chat-avatar {
+  position: absolute;
+  left: -36px;
+  bottom: 2px;
+  width: 28px;
+  height: 28px;
+  display: block;
+  pointer-events: none;
+}
+.whw-chat-avatar svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 .whw-chat-pending {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: 56px;
+  margin-left: 0;
+  padding: 4px 18px 4px 8px;
   box-sizing: border-box;
-  color: #51617b;
-  background: #f3f6fc;
-  border: 1px solid #e5ebf6;
+  color: #33406b;
+  background: linear-gradient(135deg, #eef4ff 0%, #f5efff 100%);
+  border: 1px solid #dbe4ff;
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(60, 90, 200, 0.08);
   font-style: normal;
+  font-weight: 500;
+  overflow: visible;
 }
-.whw-chat-loading-dots { display: inline-flex; align-items: center; gap: 4px; }
-.whw-chat-loading-dots > span {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #5682f5;
-  animation: whw-chat-dot 1.2s ease-in-out infinite;
-}
-.whw-chat-loading-dots > span:nth-child(2) { animation-delay: 0.16s; }
-.whw-chat-loading-dots > span:nth-child(3) { animation-delay: 0.32s; }
-@keyframes whw-chat-dot {
-  0%, 60%, 100% { opacity: 0.45; transform: translateY(0); }
-  30% { opacity: 1; transform: translateY(-3px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .whw-chat-loading-dots > span { animation: none; }
-}
-.whw-chat-error { color: #c0392b; background: #fdecec; }
-
-.whw-chat.whw-ui .whw-chat-activity {
-  align-self: flex-start;
+.whw-chat-bot {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
   display: block;
-  width: min(100%, 320px);
-  max-width: 88%;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  border: 1px solid #e9edf5;
-  border-radius: 10px;
-  background: #fafbfe;
-  color: #63718a;
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  overflow: visible;
 }
-.whw-chat.whw-ui .whw-chat-activity > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  min-height: 34px;
-  margin: 0;
-  padding: 7px 12px;
-  color: #475569;
-  font: 600 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-  list-style: none !important;
-  cursor: pointer;
-  user-select: none;
+.whw-chat-bot svg { display: block; width: 100%; height: 100%; }
+.whw-chat-head .whw-chat-bot {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
 }
-.whw-chat.whw-ui .whw-chat-activity > summary > span:first-child {
-  color: inherit;
-  font: inherit !important;
-}
-.whw-chat.whw-ui .whw-chat-activity > summary::-webkit-details-marker { display: none; }
-.whw-chat.whw-ui .whw-chat-activity > summary::before {
-  content: '';
-  flex: 0 0 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #5b85ed;
-}
-.whw-chat.whw-ui .whw-chat-activity > summary::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  margin-left: 3px;
-  border-right: 1.5px solid #8994a7;
-  border-bottom: 1.5px solid #8994a7;
-  transform: rotate(45deg) translateY(-2px);
-  transition: transform 0.15s ease;
-}
-.whw-chat.whw-ui .whw-chat-activity[open] > summary::after { transform: rotate(225deg) translateY(-1px); }
-.whw-chat.whw-ui .whw-chat-activity-status {
-  margin-left: auto;
-  color: #8a96a9;
-  font: 400 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-}
-.whw-chat.whw-ui .whw-chat-activity > ol {
-  box-sizing: border-box;
-  max-height: 145px;
-  overflow-y: auto;
-  margin: 0 12px 10px 17px;
-  padding: 2px 0 0 20px;
-  border: 0;
-  background: linear-gradient(#d2dcf0, #d2dcf0) 8px 7px / 1px calc(100% - 14px) no-repeat;
-  list-style: none !important;
-}
-.whw-chat.whw-ui .whw-chat-activity > ol > li {
-  position: relative;
-  display: list-item;
-  margin: 0 0 7px;
-  padding: 0;
-  color: #68768d;
-  font: 400 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-  list-style: none !important;
-}
-.whw-chat.whw-ui .whw-chat-activity > ol > li:last-child { margin-bottom: 0; }
-.whw-chat.whw-ui .whw-chat-activity > ol > li::before {
-  content: '';
-  position: absolute;
-  left: -16px;
-  top: 4px;
-  width: 9px;
-  height: 9px;
-  box-sizing: border-box;
-  border: 2px solid #fafbfe;
-  border-radius: 50%;
-  background: #4f7adf;
-}
-.whw-chat.whw-ui .whw-chat-activity-error > summary::before { background: #d48181; }
-.whw-chat.whw-ui .whw-chat-activity-error .whw-chat-activity-status { color: #c36b6b; }
-@media (prefers-reduced-motion: reduce) {
-  .whw-chat.whw-ui .whw-chat-activity > summary::after { transition: none; }
-}
+.whw-chat-error { color: #c0392b; background: #fdecec; border-color: #f6d5d5; }
+.whw-chat.whw-ui { background: #f8f9fd; border-color: #dbe2f0; border-radius: 20px; }
+.whw-chat.whw-ui .whw-chat-head { background: #fff; border-bottom-color: #e2e7f2; }
+.whw-chat.whw-ui .whw-chat-quote { background: #f3f6fc; border-left-color: #2b63d9; }
+.whw-chat.whw-ui .whw-chat-user { background: #2b63d9; }
+.whw-chat.whw-ui .whw-chat-inputrow { background: #fff; }
+.whw-chat.whw-ui .whw-chat-input { background: #f8f9fd; border-color: #dbe2f0; }
+.whw-chat.whw-ui .whw-chat-send { background: #2b63d9; }
+.whw-toolbar.whw-ui { border-radius: 20px; background: #fff; }
+.whw-tooltip.whw-ui { border-color: #dbe2f0; border-radius: 18px; }
 
 /* AI 气泡底部的「存为笔记」 */
 .whw-chat-save {
@@ -732,8 +681,9 @@
   margin-top: 6px;
   border: none;
   background: transparent;
-  color: #2f6bff;
+  color: #2b63d9;
   font-size: 14px;
+  font-weight: 600;
   font-family: inherit;
   cursor: pointer;
   padding: 2px 0;
@@ -742,65 +692,49 @@
 .whw-chat-save:hover { text-decoration: underline; }
 .whw-chat-save:disabled { color: #1d7a3d; cursor: default; text-decoration: none; }
 
-.whw-chat-chips {
-  display: flex;
-  gap: 6px;
-  padding: 0 12px 8px;
-  flex-wrap: wrap;
-}
-.whw-chat-chips:empty { display: none; }
-.whw-chat-chip {
-  border: 1px solid #dfe4ec;
-  background: #fff;
-  color: #4a4f57;
-  font-size: 14px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.whw-chat-chip:hover { background: #f2f5fb; border-color: #c8d4ea; }
-
 .whw-chat-inputrow {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 10px 12px;
-  border-top: 1px solid #f0f0f2;
+  padding: 10px 12px 12px;
+  border-top: 1px solid #e6eaf6;
+  background: rgba(255, 255, 255, 0.92);
 }
 .whw-chat-input {
   flex: 1;
   min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid #dcdfe4;
-  border-radius: 10px;
+  padding: 9px 12px;
+  border: 1.5px solid #dbe3f5;
+  border-radius: 14px;
   font-family: inherit;
   font-size: 16px;
   line-height: 1.5;
   outline: none;
-  background: #fbfbfc;
+  background: #f8faff;
   resize: none;
   overflow-y: auto;
   max-height: 140px;
   box-sizing: border-box;
 }
 .whw-chat-input:focus {
-  border-color: #9aa2ad;
+  border-color: #2b63d9;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(120, 130, 145, 0.14);
+  box-shadow: 0 0 0 3px rgba(43, 99, 217, 0.16);
 }
 .whw-chat-send {
   flex: 0 0 auto;
   border: none;
-  background: #2f6bff;
+  background: linear-gradient(135deg, #2b63d9 0%, #4f7ff0 100%);
   color: #fff;
   font-size: 14px;
-  padding: 8px 16px;
-  border-radius: 10px;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 12px;
   cursor: pointer;
   font-family: inherit;
+  box-shadow: 0 4px 12px rgba(43, 99, 217, 0.25);
 }
-.whw-chat-send:hover { background: #2559e0; }
+.whw-chat-send:hover { background: linear-gradient(135deg, #1f4fb8 0%, #3d6ee0 100%); }
 
 /* 扩展更新后的刷新提示 */
 .whw-reload-banner {

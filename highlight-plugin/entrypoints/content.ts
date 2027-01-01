@@ -5,6 +5,9 @@ import { quoteFromRange, rangeFromQuote, quoteMatchesStrict, sentenceFromRange }
 import { renderMarkdown } from '../lib/markdown';
 import { SITE_BLOCKLIST_KEY, getDisabledSites, isSiteDisabled } from '../lib/site-blocklist';
 import type { AgentActivity } from '../lib/ai';
+import { Bot, toSvg, type BotState } from 'botkin';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import type { HighlightItem } from '../lib/types';
 
 export default defineContentScript({
@@ -951,7 +954,6 @@ export default defineContentScript({
     }
 
     const CHAT_SEED = '帮我讲解一下这段内容';
-    const CHAT_SUGGESTIONS = ['翻译并讲解', '给个例句', '出道题考考我'];
 
     function chatPart(role: string): HTMLElement | null {
       return chatPanel ? chatPanel.querySelector<HTMLElement>(`[data-role="chat-${role}"]`) : null;
@@ -967,7 +969,8 @@ export default defineContentScript({
         head.className = 'whw-chat-head';
         const titleEl = document.createElement('div');
         titleEl.className = 'whw-chat-title';
-        titleEl.textContent = '✨ Highlight Buddy';
+        chatHeaderBot = createBotView('idle');
+        titleEl.append(chatHeaderBot.el, document.createTextNode('Highlight Buddy'));
         const closeBtn = document.createElement('button');
         closeBtn.className = 'whw-chat-close';
         closeBtn.textContent = '×';
@@ -1010,10 +1013,6 @@ export default defineContentScript({
         msgs.className = 'whw-chat-msgs';
         msgs.dataset.role = 'chat-msgs';
 
-        const chips = document.createElement('div');
-        chips.className = 'whw-chat-chips';
-        chips.dataset.role = 'chat-chips';
-
         const inputRow = document.createElement('div');
         inputRow.className = 'whw-chat-inputrow';
         const input = document.createElement('textarea');
@@ -1022,7 +1021,6 @@ export default defineContentScript({
         input.placeholder = '追问点什么…（Enter 发送，Shift+Enter 换行）';
         input.rows = 1;
         input.setAttribute('autocomplete', 'off');
-        // 随内容自动增高，上限 140px
         const autogrow = () => {
           input.style.height = 'auto';
           input.style.height = Math.min(input.scrollHeight, 140) + 'px';
@@ -1031,7 +1029,6 @@ export default defineContentScript({
         input.addEventListener('mousedown', (e) => e.stopPropagation());
         input.addEventListener('keydown', (e) => {
           e.stopPropagation();
-          // Enter 发送，Shift+Enter 换行
           if (e.key === 'Enter' && !e.shiftKey && input.value.trim()) {
             e.preventDefault();
             const text = input.value.trim();
@@ -1056,7 +1053,6 @@ export default defineContentScript({
         chatPanel.appendChild(head);
         chatPanel.appendChild(quote);
         chatPanel.appendChild(msgs);
-        chatPanel.appendChild(chips);
         chatPanel.appendChild(inputRow);
         chatPanel.addEventListener('mousedown', (e) => e.stopPropagation());
         chatPanel.addEventListener('click', (e) => e.stopPropagation());
@@ -1161,6 +1157,49 @@ export default defineContentScript({
       div.appendChild(btn);
     }
 
+    interface BotView { el: HTMLSpanElement; setState: (state: BotState) => void; destroy: () => void }
+    let chatHeaderBot: BotView | null = null;
+    let headerStateTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function setHeaderState(state: BotState, revertAfter?: number) {
+      if (!chatHeaderBot) return;
+      chatHeaderBot.setState(state);
+      clearTimeout(headerStateTimer);
+      if (revertAfter) {
+        const session = chatSession;
+        headerStateTimer = setTimeout(() => {
+          if (chatSession === session) chatHeaderBot?.setState('idle');
+        }, revertAfter);
+      }
+    }
+
+    function createBotView(initialState: BotState = 'thinking'): BotView {
+      const el = document.createElement('span');
+      el.className = 'whw-chat-bot';
+      el.setAttribute('aria-hidden', 'true');
+      const root = createRoot(el);
+      const setState = (state: BotState) => root.render(createElement(Bot, { name: 'Pip', state, size: 48, follow: false, label: '' }));
+      setState(initialState);
+      return { el, setState, destroy: () => root.unmount() };
+    }
+
+    function createStaticBotAvatar(state: BotState = 'idle'): HTMLSpanElement {
+      const span = document.createElement('span');
+      span.className = 'whw-chat-avatar';
+      span.setAttribute('aria-hidden', 'true');
+      span.innerHTML = toSvg('Pip', state, 32);
+      return span;
+    }
+
+    const pendingChatBots = new WeakMap<HTMLDivElement, BotView>();
+
+    function setPendingState(div: HTMLDivElement, state: BotState, text: string) {
+      if (!div.classList.contains('whw-chat-pending')) return;
+      pendingChatBots.get(div)?.setState(state);
+      const label = div.querySelector<HTMLElement>('.whw-chat-pending-text');
+      if (label && label.textContent !== text) label.textContent = text;
+    }
+
     function appendChatMsg(role: 'user' | 'assistant', text: string, pending = false): HTMLDivElement {
       const msgs = chatPart('msgs');
       const div = document.createElement('div');
@@ -1168,15 +1207,16 @@ export default defineContentScript({
       div.dataset.hid = chatId || '';
       if (role === 'assistant') {
         if (pending) {
-          div.textContent = text;
-          const dots = document.createElement('span');
-          dots.className = 'whw-chat-loading-dots';
-          dots.setAttribute('aria-hidden', 'true');
-          for (let i = 0; i < 3; i++) dots.appendChild(document.createElement('span'));
-          div.appendChild(dots);
+          const bot = createBotView('thinking');
+          pendingChatBots.set(div, bot);
+          const label = document.createElement('span');
+          label.className = 'whw-chat-pending-text';
+          label.textContent = text;
+          div.append(bot.el, label);
         } else {
           div.dataset.raw = text;
           div.innerHTML = renderMarkdown(text);
+          div.prepend(createStaticBotAvatar());
           attachSaveBtn(div);
         }
       } else {
@@ -1198,22 +1238,12 @@ export default defineContentScript({
       return m.text;
     }
 
-    function renderChips() {
-      const chips = chatPart('chips');
-      if (!chips) return;
-      chips.innerHTML = '';
-      for (const s of CHAT_SUGGESTIONS) {
-        const chip = document.createElement('button');
-        chip.className = 'whw-chat-chip';
-        chip.textContent = s;
-        chip.addEventListener('click', () => sendChat(s));
-        chips.appendChild(chip);
-      }
-    }
-
     function setChatBubble(div: HTMLDivElement, raw: string) {
+      pendingChatBots.get(div)?.destroy();
+      pendingChatBots.delete(div);
       div.dataset.raw = raw;
       div.innerHTML = renderMarkdown(raw);
+      div.prepend(createStaticBotAvatar());
       const msgs = chatPart('msgs');
       if (msgs) msgs.scrollTop = msgs.scrollHeight;
     }
@@ -1227,45 +1257,25 @@ export default defineContentScript({
       if (!h) return;
       const range = rangeMap.get(id)?.range || draftSelections.get(id)?.range;
       const session = chatSession;
+      setHeaderState('thinking');
       appendChatMsg('user', text);
-      const progress = document.createElement('details');
-      progress.className = 'whw-chat-activity';
-      progress.open = true;
-      const summary = document.createElement('summary');
-      const title = document.createElement('span');
-      title.textContent = '执行过程';
-      const status = document.createElement('span');
-      status.className = 'whw-chat-activity-status';
-      status.textContent = '进行中';
-      summary.append(title, status);
-      const timeline = document.createElement('ol');
-      progress.append(summary, timeline);
-      const msgs = chatPart('msgs');
-      if (msgs) msgs.appendChild(progress);
       const thinking = appendChatMsg('assistant', '正在等待服务响应', true);
-      const addActivity = (activity: AgentActivity) => {
+      const msgs = chatPart('msgs');
+      const setActivity = (activity: AgentActivity) => {
         if (!activity || typeof activity.kind !== 'string') return;
-        const labels: Record<AgentActivity['kind'], string> = {
-          run: '服务已接收请求',
-          agent: 'Agent 已启动',
-          'tool-start': `调用${activity.label || '工具'}`,
-          'tool-end': `${activity.label || '工具'}调用完成`,
-          'tool-error': `${activity.label || '工具'}调用失败`,
-          answer: '模型开始输出内容',
-          complete: '回答已完成',
-          failure: '执行中断'
-        };
-        if (!Object.prototype.hasOwnProperty.call(labels, activity.kind)) return;
-        if (thinking.classList.contains('whw-chat-pending') && thinking.firstChild) {
-          if (activity.kind === 'run') thinking.firstChild.textContent = '服务正在处理';
-          else if (activity.kind === 'agent') thinking.firstChild.textContent = 'Agent 正在运行';
-          else if (activity.kind === 'tool-start') thinking.firstChild.textContent = '正在调用工具';
-          else if (activity.kind === 'tool-end' || activity.kind === 'tool-error') thinking.firstChild.textContent = '工具已返回';
+        if (!thinking.classList.contains('whw-chat-pending')) return;
+        const label = activity.label && activity.label !== '工具' ? activity.label : '';
+        switch (activity.kind) {
+          case 'run': setPendingState(thinking, 'thinking', '正在连接 AI 服务…'); break;
+          case 'agent': setPendingState(thinking, 'thinking', '思考中…'); break;
+          case 'tool-start': setPendingState(thinking, 'thinking', label ? `${label}中…` : '正在调用工具…'); break;
+          case 'tool-end': setPendingState(thinking, 'thinking', '整理思路…'); break;
+          case 'tool-error': setPendingState(thinking, 'thinking', '换个方法再试试…'); break;
+          case 'answer': setPendingState(thinking, 'speaking', '正在输出…'); break;
+          default: break;
         }
-        const item = document.createElement('li');
-        item.textContent = labels[activity.kind];
-        if (timeline.childElementCount >= 40) timeline.firstElementChild?.remove();
-        timeline.appendChild(item);
+        if (activity.kind === 'answer') setHeaderState('speaking');
+        else if (activity.kind === 'run' || activity.kind === 'agent' || activity.kind === 'tool-start' || activity.kind === 'tool-end' || activity.kind === 'tool-error') setHeaderState('thinking');
         if (msgs) msgs.scrollTop = msgs.scrollHeight;
       };
       if (!isContextValid()) { onContextInvalidated(); return; }
@@ -1280,8 +1290,9 @@ export default defineContentScript({
       port.onMessage.addListener((msg) => {
         if (!thinking.isConnected || chatId !== id || chatSession !== session) { port.disconnect(); return; }
         if (msg.type === 'activity') {
-          addActivity(msg.activity as AgentActivity);
+          setActivity(msg.activity as AgentActivity);
         } else if (msg.type === 'delta') {
+          setHeaderState('speaking');
           thinking.classList.remove('whw-chat-pending');
           setChatBubble(thinking, msg.text || '');
         } else if (msg.type === 'done') {
@@ -1289,18 +1300,15 @@ export default defineContentScript({
           thinking.classList.remove('whw-chat-pending');
           setChatBubble(thinking, msg.reply || '');
           attachSaveBtn(thinking);
-          addActivity({ kind: 'complete' });
-          status.textContent = '已完成';
-          progress.open = false;
+          setHeaderState('done', 1600);
           port.disconnect();
         } else if (msg.type === 'error') {
           settled = true;
           thinking.classList.remove('whw-chat-pending');
           thinking.classList.add('whw-chat-error');
+          pendingChatBots.get(thinking)?.destroy();
           thinking.textContent = 'AI 服务不可用：' + (msg.error || '请先在管理页检查 AI 服务设置');
-          addActivity({ kind: 'failure' });
-          status.textContent = '已中断';
-          progress.classList.add('whw-chat-activity-error');
+          setHeaderState('error', 2200);
           port.disconnect();
         }
       });
@@ -1308,10 +1316,9 @@ export default defineContentScript({
         if (!settled && thinking.isConnected && chatId === id && chatSession === session) {
           thinking.classList.remove('whw-chat-pending');
           thinking.classList.add('whw-chat-error');
+          pendingChatBots.get(thinking)?.destroy();
           thinking.textContent = '连接已中断，请重新打开会话查看结果';
-          addActivity({ kind: 'failure' });
-          status.textContent = '已中断';
-          progress.classList.add('whw-chat-activity-error');
+          setHeaderState('error', 2200);
         }
       });
       port.postMessage({
@@ -1336,7 +1343,6 @@ export default defineContentScript({
       const panel = ensureChatPanel();
       const quoteEl = chatPart('quote');
       const msgsEl = chatPart('msgs');
-      const chipsEl = chatPart('chips');
       if (quoteEl) quoteEl.textContent = h.exact.length > 60 ? h.exact.slice(0, 60) + '…' : h.exact;
       const speechStatus = chatPanel?.querySelector('.whw-chat-speech-status');
       if (speechStatus) speechStatus.textContent = '';
@@ -1347,22 +1353,28 @@ export default defineContentScript({
         pronounceBtn.setAttribute('aria-label', '朗读高亮内容');
         pronounceBtn.setAttribute('aria-pressed', 'false');
       }
-      if (msgsEl) msgsEl.innerHTML = '';
-      if (chipsEl) chipsEl.innerHTML = '';
-      const input = chatPart('input') as HTMLInputElement | null;
+      if (msgsEl) {
+        msgsEl.querySelectorAll<HTMLDivElement>('.whw-chat-msg').forEach((message) => pendingChatBots.get(message)?.destroy());
+        msgsEl.innerHTML = '';
+      }
+      const input = chatPart('input') as HTMLTextAreaElement | null;
       if (input) input.value = '';
       panel.removeAttribute('hidden');
+      setHeaderState('thinking');
 
       appendChatMsg('assistant', '正在加载会话', true);
       sendRuntimeMessage({ type: 'aiChatHistory', highlightId: id }, (resp) => {
         if (chatId !== id || chatSession !== session) return;
-        if (msgsEl) msgsEl.innerHTML = '';
+        if (msgsEl) {
+          msgsEl.querySelectorAll<HTMLDivElement>('.whw-chat-msg').forEach((message) => pendingChatBots.get(message)?.destroy());
+          msgsEl.innerHTML = '';
+        }
         const history: Array<{ role: 'user' | 'assistant'; text: string }> =
           resp && resp.ok && Array.isArray(resp.messages) ? resp.messages : [];
         if (history.length) {
           for (const m of history) appendChatMsg(m.role, displayChatText(m));
+          setHeaderState('idle');
         } else {
-          renderChips();
           sendChat(CHAT_SEED); // 首次打开：自动基于高亮讲解
         }
       });
@@ -1372,6 +1384,7 @@ export default defineContentScript({
 
     function closeChat() {
       stopChatSpeech();
+      setHeaderState('idle');
       if (chatPanel) chatPanel.setAttribute('hidden', '');
       chatId = null;
       chatSession++;

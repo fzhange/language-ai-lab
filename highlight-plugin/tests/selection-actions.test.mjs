@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { parseHTML } from 'linkedom';
 
@@ -162,10 +164,15 @@ test('selection actions separate AI, notes, and highlighting without duplicate h
     + '<p>A <em id="temporary">temporary</em> question.</p><output id="results" class="whw-ui" hidden></output>'
     + '<script>' + bundle.outputFiles[0].text + '</script><script>(' + exerciseActions.toString()
     + ')().then(results => document.querySelector("#results").textContent = JSON.stringify({ results })).catch(error => document.querySelector("#results").textContent = JSON.stringify({ error: error.message, stack: error.stack }));</script>';
-  const output = execFileSync(chrome, [
+  const directory = mkdtempSync(join(tmpdir(), 'selection-actions-'));
+  const fixture = join(directory, 'index.html');
+  writeFileSync(fixture, html);
+  let output;
+  try { output = execFileSync(chrome, [
     '--headless', '--disable-gpu', '--no-first-run', '--disable-extensions', '--window-size=1280,900', '--virtual-time-budget=3000', '--dump-dom',
-    'data:text/html;base64,' + Buffer.from(html).toString('base64')
+    pathToFileURL(fixture).href
   ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 4 * 1024 * 1024 });
+  } finally { rmSync(directory, { recursive: true, force: true }); }
   const { document } = parseHTML(output);
   const result = JSON.parse(document.querySelector('#results').textContent);
   assert.equal(result.error, undefined, result.stack);
