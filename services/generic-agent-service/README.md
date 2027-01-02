@@ -4,8 +4,8 @@
 Assistant。基于 [`deepagents`](https://github.com/langchain-ai/deepagents) +
 LangGraph 构建，可自部署（如 TKE）。
 
-当前插件：`highlight-buddy`（Words Highlight in Web 扩展的 AI 后端）、
-`translation-mentor`（翻译与译文讲解）、`english-mentor`（Web 意境）。
+当前插件：`highlight-buddy`（Words Highlight in Web 扩展的 AI 后端）和
+`translation-mentor`（翻译与译文讲解）。
 
 **设计文档见 [`docs/platform-design.md`](docs/platform-design.md)**——分层结构、
 插件约定（META + register）、路由方式、存储分工与技术栈，新增 Assistant 前必读。
@@ -115,21 +115,3 @@ Notes:
 ## Knowledge base HTTP API
 
 The Web notes reader uses `GET /notes` and `GET /notes/{path}`. The default library is the workspace directory `docs/nature-of-language-knowledge-base`; set `NOL_ROOT` to override it when deploying. Only Markdown files inside that directory are available.
-# Imagery
-
-The `english-mentor` graph serves the Web client's `/mentor` page. The first
-question starts a saved LangGraph thread for a signed-in learner. Each run
-accepts one question and its UUID, and the server keeps the full transcript while
-limiting the history sent to the model. Guests use ephemeral runs.
-
-To delete a turn, a signed-in client sends `{"delete_turn": "<question UUID>"}`
-as the run input with `multitask_strategy: "reject"`. The graph removes that
-question and its associated messages from the current transcript without calling
-the model. The history list derives each title from the first remaining question.
-
-Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in the Agent Server environment to
-the same project and public key used by the web app. The web client sends its
-Supabase access token in `Authorization: Bearer …` with `X-Mentor-Auth: supabase`.
-The server verifies the token with Supabase Auth and scopes thread operations to
-that account. A deployment gateway must forward both headers. Local saved
-conversations use the `.langgraph_api/` persistence described above.

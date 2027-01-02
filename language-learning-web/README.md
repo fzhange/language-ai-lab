@@ -19,11 +19,6 @@ Vite + React 19 + TypeScript + Tailwind CSS v4+ Supabase。
 更多架构与开发约定见 [AGENTS.md](./AGENTS.md) 与工作区总览 `../AGENTS.md`。
 
 首页默认打开知识库笔记；高亮与收藏沿用浏览器插件的 Supabase 账号。
-# Imagery
-
-The `/mentor` page uses the native LangGraph `english-mentor` graph for text
-conversation grounded in the local language notes.
-
 ## 静态部署（GitHub Pages）
 
 Supabase 提供数据库、认证、Storage 和 Edge Functions，不提供前端网站托管。
@@ -40,5 +35,5 @@ Supabase 提供数据库、认证、Storage 和 Edge Functions，不提供前端
 - Variable `VITE_SUPABASE_URL`：默认使用 `https://olmpkszathzjcvnkatzx.supabase.co`。
 - Variable `VITE_LANGGRAPH_URL`：Agent 服务的生产网关地址；未设置时沿用本地开发地址。
 
-流水线为四个现有页面生成入口文件，支持直接打开和刷新页面。新增页面路由时，
+流水线为三个现有页面生成入口文件，支持直接打开和刷新页面。新增页面路由时，
 同步更新流水线中的 route 列表。部署不运行数据库迁移，也不发布 Agent 服务。

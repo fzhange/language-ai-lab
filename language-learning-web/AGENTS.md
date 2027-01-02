@@ -27,7 +27,6 @@ React Web 应用，阅读英语学习知识库，并整合浏览器插件沉淀�
 | `/notes` | 知识库笔记 | nature-of-language 内容 | 已接入 |
 | `/highlights` | 我的高亮 | Supabase `whw_highlights`（插件同步的数据） | 已接入 |
 | `/collections` | 我的收藏 | Supabase 用户收藏与周总结 | 已接入 |
-| `/mentor` | 意境 | LangGraph `english-mentor` | 已接入 |
 
 ## 技术栈
 
