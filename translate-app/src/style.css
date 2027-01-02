@@ -10,7 +10,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .app { height: 100dvh; min-height: 540px; display: flex; flex-direction: column; background: radial-gradient(ellipse at 0% 0%, #e6edff 0%, transparent 48%), radial-gradient(ellipse at 100% 100%, #e7f4f1 0%, transparent 40%), #f3f6fd; }
 .titlebar { height: 62px; padding: 0 18px 0 92px; display: flex; align-items: center; justify-content: space-between; gap: 16px; -webkit-app-region: drag; flex: 0 0 auto; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-avatar { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 14px; background: #ffffffa6; border: 1px solid #ffffff; box-shadow: 0 3px 10px #2b63d90a; }
+.brand-avatar { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; overflow: hidden; border-radius: 16px; background: #ffffffa6; border: 1px solid #ffffff; box-shadow: 0 3px 10px #2b63d90a; }
 .brand-caption { display: block; margin-top: 3px; font-size: 10px; color: var(--muted); white-space: nowrap; }
 .titlebar-tools { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .titlebar-tools > .icon-button { background: #ffffffa6; border: 1px solid #ffffff; }
@@ -54,7 +54,7 @@ textarea:read-only { opacity: .7; }
 .character-count { justify-content: flex-end; }
 .output-meta:empty { display: none; }
 .mentor-label { display: flex; align-items: center; gap: 9px; color: #465a7c; }
-.mentor-avatar { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 12px; background: #eff4ff; }
+.mentor-avatar { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; border-radius: 14px; background: #eff4ff; }
 .direct-translation { padding: 12px 16px 16px; margin: 0 0 20px; background: linear-gradient(120deg, #eff5ff, #f5f8ff); border: 1px solid #e0eaff; border-radius: 14px; }
 .direct-translation-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .direct-translation-header h2 { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--primary); font-weight: 600; }

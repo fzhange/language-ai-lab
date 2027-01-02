@@ -377,7 +377,7 @@ export default function App() {
   return (
     <Tooltip.Provider delayDuration={300}><main className="app">
       <header className="titlebar">
-        <div className="brand"><div className="brand-avatar"><Bot name="Pip" size={56} state={busy ? 'thinking' : 'idle'} follow={false} className="pip-bot" label="" /></div><div><h1>Translate</h1><span className="brand-caption">Understand, don't memorize.</span></div></div>
+        <div className="brand"><div className="brand-avatar"><Bot name="Pip" size={48} state={busy ? 'thinking' : 'idle'} follow={false} className="pip-bot" label="" /></div><div><h1>Translate</h1><span className="brand-caption">Understand, don't memorize.</span></div></div>
         <div className="titlebar-tools">
           <button className="connection" disabled={!desktop || connection === 'checking'} onClick={() => void check()} aria-label="Check service connection" title={settings?.serviceUrl}>
             <span className={`status-dot ${connection}`} />
@@ -431,7 +431,7 @@ export default function App() {
           </section>
 
           <section className="pane result-pane" aria-label="Mentor explanation">
-            <div className="pane-header"><span className="mentor-label"><span className="mentor-avatar"><Bot name="Pip" size={50} state={error ? 'error' : busy ? result ? 'speaking' : 'thinking' : 'idle'} follow={false} className="pip-bot" label="" /></span>Language mentor</span>
+            <div className="pane-header"><span className="mentor-label"><span className="mentor-avatar"><Bot name="Pip" size={40} state={error ? 'error' : busy ? result ? 'speaking' : 'thinking' : 'idle'} follow={false} className="pip-bot" label="" /></span>Language mentor</span>
               <IconButton className="icon-button conversation-copy" label={copied ? 'Conversation copied' : 'Copy conversation'} disabled={!latestAnswer || busy || !desktop} onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}<span>{copied ? 'Copied' : 'Copy all'}</span></IconButton>
             </div>
             <div ref={answerScroll} className={`translation-output ${!latestAnswer ? 'empty' : ''}`} aria-busy={busy} onScroll={() => {

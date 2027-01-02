@@ -29,7 +29,7 @@ function Shell() {
   const current = NAV_ITEMS.find((item) => item.to === location.pathname) ?? NAV_ITEMS[0]
 
   return (
-    <div className="flex h-dvh min-w-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:flex-row">
+    <div className="flex h-dvh min-w-0 flex-col overflow-hidden bg-background bg-[radial-gradient(ellipse_at_top_right,#eaf0ff_0%,transparent_55%)] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:flex-row">
       <nav id="main-navigation" aria-label="主导航" className={`order-last flex w-full shrink-0 flex-col border-t bg-card px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:order-first md:border-t-0 md:border-r md:px-3 md:py-6 ${navigationCollapsed ? 'md:w-18' : 'md:w-60'}`}>
         <div className={`hidden items-center gap-3 md:mb-10 md:flex ${navigationCollapsed ? 'justify-center' : 'px-2'}`}>
           <span title="Language Lab" className="flex size-10 shrink-0 items-center justify-center">
