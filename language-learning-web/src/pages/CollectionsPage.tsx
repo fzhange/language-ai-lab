@@ -1,22 +1,23 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Inbox, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Bot } from 'botkin'
-import { Dialog, Popover } from 'radix-ui'
+import { Dialog } from 'radix-ui'
 
+import { PeriodNavigation, type PeriodViewMode } from '../components/PeriodNavigation'
 import { CollectionEditor } from '../components/CollectionEditor'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useAuth } from '../lib/auth'
 import { collectionPlainText, parseCollectionDoc, parseSafeCollectionUrl, type CollectionDoc, type CollectionNode, type CollectionSummaryColor } from '../lib/collection-document'
 import { normalizeCollectionMarkdown } from '../lib/collection-markdown'
-import { collectionWeekForDate, collectionWeeksInMonth, formatCollectionWeekRange, parseCollectionWeekKey, shiftCollectionMonth } from '../lib/collection-weeks'
+import { collectionWeekForDate, collectionWeeksInMonth, formatCollectionWeekRange, parseCollectionWeekKey } from '../lib/collection-weeks'
 import { createCollection, deleteCollection, listCollectionArchive, listCollectionsForPeriod, listCollectionsForWeek, updateCollection, type CollectionArchive } from '../lib/collections'
 import type { CollectionRow } from '../lib/supabase'
 
 type Draft = { doc: CollectionDoc; text: string }
 type EditorState = { id: string | null; initialDoc: CollectionDoc | null; session: number; weekKey: string | null }
-type ViewMode = 'week' | 'month' | 'year'
+type ViewMode = PeriodViewMode
 type Scope = { key: string; viewMode: ViewMode; year: number; month: number; selectedWeekKey: string | null }
 
 const EMPTY_ARCHIVE: CollectionArchive = { counts: {}, summaries: {}, unassignedCount: 0 }
@@ -99,7 +100,7 @@ function CollectionsView({ user }: { user: User }) {
   const [year, setYear] = useState(DEFAULT_COLLECTION_WEEK.year)
   const [month, setMonth] = useState(DEFAULT_COLLECTION_WEEK.month)
   const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(DEFAULT_COLLECTION_WEEK.key)
-  const [viewMode, setViewMode] = useState<'week' | 'month' | 'year'>('week')
+  const [viewMode, setViewMode] = useState<ViewMode>('week')
   const [archive, setArchive] = useState<CollectionArchive>(EMPTY_ARCHIVE)
   const [rows, setRows] = useState<CollectionRow[]>([])
   const [loadingArchive, setLoadingArchive] = useState(true)
@@ -112,8 +113,6 @@ function CollectionsView({ user }: { user: User }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [invalidDraft, setInvalidDraft] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [monthPickerOpen, setMonthPickerOpen] = useState(false)
-  const [pickerYear, setPickerYear] = useState(DEFAULT_COLLECTION_WEEK.year)
   const busy = useRef(false)
   const session = useRef(0)
   const archiveVersion = useRef(0)
@@ -221,21 +220,6 @@ function CollectionsView({ user }: { user: User }) {
     setActionNotice('')
   }
 
-  function changeMonth(amount: number) {
-    showMonth(shiftCollectionMonth(year, month, amount))
-  }
-
-  function chooseMonth(nextYear: number, nextMonth: number) {
-    if (nextYear !== year || nextMonth !== month) showMonth({ year: nextYear, month: nextMonth })
-    setMonthPickerOpen(false)
-  }
-
-  function returnToCurrentMonth() {
-    showMonth({ year: DEFAULT_COLLECTION_WEEK.year, month: DEFAULT_COLLECTION_WEEK.month }, true)
-    setPickerYear(DEFAULT_COLLECTION_WEEK.year)
-    setMonthPickerOpen(false)
-  }
-
   function selectWeek(weekKey: string | null) {
     setViewMode('week')
     setSelectedWeekKey(weekKey)
@@ -246,7 +230,7 @@ function CollectionsView({ user }: { user: User }) {
     setActionNotice('')
   }
 
-  function selectView(mode: 'week' | 'month' | 'year') {
+  function selectView(mode: ViewMode) {
     if (mode === viewMode) return
     setViewMode(mode)
     setRows([])
@@ -360,69 +344,25 @@ function CollectionsView({ user }: { user: User }) {
 
   return (
     <div className="mx-auto w-full min-w-0 space-y-4 px-4 py-4 pb-8 sm:px-6">
-      <section aria-label={viewMode === 'week' ? '周分类' : viewMode === 'month' ? '月分类' : '年分类'} className="flex flex-wrap items-center gap-3 border-b pb-4">
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-3">
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="查看范围" className="order-1 inline-flex shrink-0 rounded-lg border bg-secondary/50 p-1">
-          {(['week', 'month', 'year'] as const).map((mode) => <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => selectView(mode)} className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${viewMode === mode ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{mode === 'week' ? '按周' : mode === 'month' ? '按月' : '按年'}</button>)}
-        </div>
-        {viewMode === 'year' ? <div className="flex items-center gap-1">
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="上一年" disabled={year <= 1} onClick={() => changeYear(-1)}><ChevronLeft /></Button>
-          <span className="min-w-24 text-center text-sm font-semibold tabular-nums">{year} 年</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="下一年" disabled={year >= 9999} onClick={() => changeYear(1)}><ChevronRight /></Button>
-        </div> : <div className="flex shrink-0 items-center gap-1">
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="上个月" onClick={() => changeMonth(-1)}><ChevronLeft /></Button>
-          <Popover.Root open={monthPickerOpen} onOpenChange={(open) => { setMonthPickerOpen(open); if (open) setPickerYear(year) }}>
-            <Popover.Trigger asChild>
-              <button type="button" aria-label={`选择月份，当前 ${year} 年 ${month} 月`} className="flex h-9 min-w-32 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"><CalendarDays className="size-4 text-muted-foreground" /><span>{year} 年 {month} 月</span><ChevronDown className="size-3.5 text-muted-foreground" /></button>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content role="dialog" aria-label="选择月份" align="start" sideOffset={8} collisionPadding={16} className="z-50 max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border bg-white p-3 text-slate-900 shadow-xl outline-none">
-                <div className="flex items-center justify-between gap-2 border-b pb-3">
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="上一年" onClick={() => setPickerYear((current) => Math.max(1, current - 1))}><ChevronLeft /></Button>
-                  <label className="flex items-center gap-2 text-sm font-semibold"><span className="sr-only">年份</span><input type="number" aria-label="年份" min={1} max={9999} value={pickerYear} onChange={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value >= 1 && value <= 9999) setPickerYear(value) }} className="h-8 w-20 rounded-md border bg-white px-2 text-center text-sm font-semibold tabular-nums outline-none focus:ring-2 focus:ring-primary/30" />年</label>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="下一年" onClick={() => setPickerYear((current) => Math.min(9999, current + 1))}><ChevronRight /></Button>
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-1.5">
-                  {MONTH_NAMES.map((name, index) => {
-                    const value = index + 1
-                    const selected = pickerYear === year && value === month
-                    const current = pickerYear === DEFAULT_COLLECTION_WEEK.year && value === DEFAULT_COLLECTION_WEEK.month
-                    return <button key={name} type="button" aria-pressed={selected} onClick={() => chooseMonth(pickerYear, value)} className={`relative h-9 rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selected ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-secondary'} ${current && !selected ? 'font-semibold text-primary' : ''}`}>{name}{current && <span className={`absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full ${selected ? 'bg-primary-foreground' : 'bg-primary'}`} />}</button>
-                  })}
-                </div>
-                <div className="mt-3 border-t pt-3"><Button type="button" variant="ghost" size="sm" className="w-full" onClick={returnToCurrentMonth}><CalendarDays />回到本月</Button></div>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="下个月" onClick={() => changeMonth(1)}><ChevronRight /></Button>
-        </div>}
-        <Button type="button" onClick={startNew} disabled={pending} className="order-2"><Plus />新增收藏</Button>
-        </div>
-        </div>
-        {viewMode === 'month' && <div role="group" aria-label="月份分类" className="relative flex w-full min-w-0 basis-full gap-1.5 overflow-x-auto pb-1">
-          {MONTH_NAMES.map((name, index) => {
-            const value = index + 1
-            const selected = value === month
-            return <button key={name} type="button" aria-pressed={selected} aria-label={`${year} 年 ${name}`} onClick={() => chooseMonth(year, value)} className={`flex min-h-11 min-w-14 flex-1 items-center justify-center rounded-lg border px-3 text-sm font-semibold whitespace-nowrap tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>{name}</button>
-          })}
-        </div>}
-        {viewMode === 'week' && <>
-        <div className="relative flex w-full min-w-0 flex-1 basis-full gap-2 overflow-x-auto pb-1">
-          {weeks.map((week) => {
-            const selected = selectedWeekKey === week.key
-            const count = archive.counts[week.key] ?? 0
-            return <button key={week.key} type="button" aria-pressed={selected} title={formatCollectionWeekRange(week)} aria-label={`${week.key}，${formatCollectionWeekRange(week)}，${count} 篇`} onClick={() => selectWeek(week.key)} className={`group flex min-h-11 min-w-24 flex-1 items-center gap-2 rounded-lg border px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>
-              <span className="flex w-full items-center justify-between gap-2">
-                <span className="text-sm font-semibold">W{week.index}</span>
-                <span className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${selected ? 'bg-primary text-primary-foreground' : count > 0 ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground'}`}>{count}<span className="sr-only"> 篇</span></span>
-              </span>
-            </button>
-          })}
-        <button type="button" aria-pressed={selectedWeekKey === null} onClick={() => selectWeek(null)} className={`flex min-h-11 min-w-32 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selectedWeekKey === null ? 'border-primary bg-accent text-primary' : 'bg-card text-muted-foreground hover:border-primary/35 hover:bg-secondary/60 hover:text-foreground'}`}><Inbox className="size-4" /><span>未分类</span><span className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${selectedWeekKey === null ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}>{archive.unassignedCount}</span></button>
-        </div>
-        </>}
-      </section>
+      <PeriodNavigation
+        label={viewMode === 'week' ? '周分类' : viewMode === 'month' ? '月分类' : '年分类'}
+        viewMode={viewMode}
+        year={year}
+        month={month}
+        selectedWeekKey={selectedWeekKey}
+        currentWeek={DEFAULT_COLLECTION_WEEK}
+        counts={new Map<string | null, number>([...Object.entries(archive.counts), [null, archive.unassignedCount]])}
+        countUnit="篇"
+        unassignedLabel="未分类"
+        onChangeMonth={(nextYear, nextMonth) => {
+          if (viewMode === 'year') changeYear(nextYear - year)
+          else if (nextYear !== year || nextMonth !== month) showMonth({ year: nextYear, month: nextMonth })
+        }}
+        onReturnToCurrent={() => showMonth({ year: DEFAULT_COLLECTION_WEEK.year, month: DEFAULT_COLLECTION_WEEK.month }, true)}
+        onSelectWeek={selectWeek}
+        onSelectView={selectView}
+        action={<Button type="button" aria-label="新增收藏" title="新增收藏" onClick={startNew} disabled={pending} className="size-11 px-0 @3xl:w-auto @3xl:px-3"><Plus /><span className="hidden @3xl:inline">新增收藏</span></Button>}
+      />
 
       <Dialog.Root open={Boolean(editing)} onOpenChange={(open) => { if (!open) requestClose() }}>
         <Dialog.Portal>

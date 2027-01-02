@@ -80,7 +80,7 @@ describe('weekly collections', () => {
     expect(screen.getByRole('region', { name: '周分类' })).toHaveClass('border-b')
     const selectedWeek = screen.getByRole('button', { name: new RegExp(currentWeek.key) })
     expect(selectedWeek).toHaveAttribute('aria-pressed', 'true')
-    expect(within(selectedWeek).getByText(`W${currentWeek.index}`)).toBeInTheDocument()
+    expect(within(selectedWeek).getByText(`第 ${currentWeek.index} 周`)).toBeInTheDocument()
     expect(selectedWeek).toHaveAttribute('title', formatCollectionWeekRange(currentWeek))
     expect(within(selectedWeek).getByText('1', { selector: 'span' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '显示全部' })).toBeNull()
@@ -125,6 +125,18 @@ describe('weekly collections', () => {
     await userEvent.click(within(monthGroup).getByRole('button', { name: `${currentWeek.year} 年 ${destination} 月` }))
     await waitFor(() => expect(db.period).toHaveBeenCalledWith(currentWeek.year, destination))
     expect(within(monthGroup).getByRole('button', { name: `${currentWeek.year} 年 ${destination} 月` })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('returns to the current week from another week in the same month', async () => {
+    view()
+    const otherWeek = monthWeeks.find((week) => week.key !== currentWeek.key)!
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${otherWeek.key}，`) }))
+    await waitFor(() => expect(db.list).toHaveBeenLastCalledWith(otherWeek.key))
+    await userEvent.click(screen.getByRole('button', { name: /^选择月份，当前/ }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: '选择月份' })).getByRole('button', { name: '回到本月' }))
+    await waitFor(() => expect(db.list).toHaveBeenLastCalledWith(currentWeek.key))
+    expect(screen.getByRole('button', { name: new RegExp(`^${currentWeek.key}，`) })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('dialog', { name: '选择月份' })).toBeNull()
   })
 
   it('shows every week in the month and allows drilling into a week', async () => {

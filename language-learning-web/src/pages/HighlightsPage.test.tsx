@@ -351,6 +351,28 @@ describe('highlight period archive', () => {
     expect(screen.queryByText('Current phrase', { selector: 'mark' })).toBeNull()
   })
 
+  it('switches months directly from the month grid and filters the highlights', async () => {
+    db.rows.push(highlight('October discovery', '2026-10-15T12:00:00'))
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '按月' }))
+    const months = within(screen.getByRole('group', { name: '月份分类' }))
+    expect(months.getAllByRole('button')).toHaveLength(12)
+    await userEvent.click(months.getByRole('button', { name: '2026 年 10 月' }))
+    expect(months.getByRole('button', { name: '2026 年 10 月' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('October discovery', { selector: 'mark' })).toBeInTheDocument()
+    expect(screen.queryByText('Current phrase', { selector: 'mark' })).toBeNull()
+  })
+
+  it('changes the mobile range from its compact menu', async () => {
+    render(<HighlightsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: '查看范围，当前按周' }))
+    const annual = screen.getByRole('menuitemradio', { name: '按年' })
+    await userEvent.click(annual)
+    expect(screen.getByRole('region', { name: '高亮年分类' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '查看范围，当前按年' })).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
   it('assigns UTC timestamps using the same local calendar as the existing time view', async () => {
     vi.stubEnv('TZ', 'America/Los_Angeles')
     db.rows = [highlight('Sunday evening', '2026-11-23T00:30:00Z'), highlight('Monday morning', '2026-11-23T18:00:00Z')]

@@ -6,7 +6,7 @@ import { Bot } from 'botkin'
 import { AlertDialog, Dialog } from 'radix-ui'
 
 import { MarkdownView } from '../components/MarkdownView'
-import { HighlightPeriodNavigation, type HighlightPeriodViewMode } from '../components/HighlightPeriodNavigation'
+import { PeriodNavigation, type PeriodViewMode } from '../components/PeriodNavigation'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -49,7 +49,7 @@ function HighlightsView() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<HighlightTab>('period')
-  const [viewMode, setViewMode] = useState<HighlightPeriodViewMode>('week')
+  const [viewMode, setViewMode] = useState<PeriodViewMode>('week')
   const [currentWeek] = useState(() => collectionWeekForDate(new Date()))
   const [period, setPeriod] = useState(() => ({ year: currentWeek.year, month: currentWeek.month, weekKey: currentWeek.key as string | null }))
   const [expandedSelection, setExpandedSelection] = useState<string | null>(null)
@@ -241,7 +241,7 @@ function HighlightsView() {
   }
 
   const toolbar = (
-      <section aria-label="高亮浏览工具" className="flex shrink-0 flex-wrap items-center gap-4">
+      <section aria-label="高亮浏览工具" className="flex min-w-0 flex-wrap items-center gap-3">
         <Badge variant="outline">{rows.length} 条</Badge>
         <div role="tablist" aria-label="高亮查看方式" className="inline-flex gap-1 rounded-xl border bg-secondary/50 p-1">
           {TABS.map(({ id, label }, index) => (
@@ -275,7 +275,21 @@ function HighlightsView() {
 
   return (
     <div className="mx-auto w-full min-w-0 space-y-4 px-4 py-4 sm:px-6">
-      {activeTab === 'period' ? <HighlightPeriodNavigation viewMode={viewMode} year={period.year} month={period.month} selectedWeekKey={period.weekKey} currentWeek={currentWeek} counts={weekCounts} onChangeMonth={changeHighlightMonth} onSelectWeek={(weekKey) => setPeriod((current) => ({ ...current, weekKey }))} onSelectView={setViewMode}>{toolbar}</HighlightPeriodNavigation> : toolbar}
+      {activeTab === 'period' ? <PeriodNavigation
+        label={viewMode === 'week' ? '高亮周分类' : viewMode === 'month' ? '高亮月分类' : '高亮年分类'}
+        countUnit="条"
+        unassignedLabel="未知日期"
+        onReturnToCurrent={() => changeHighlightMonth(currentWeek.year, currentWeek.month)}
+        viewMode={viewMode}
+        year={period.year}
+        month={period.month}
+        selectedWeekKey={period.weekKey}
+        currentWeek={currentWeek}
+        counts={weekCounts}
+        onChangeMonth={changeHighlightMonth}
+        onSelectWeek={(weekKey) => setPeriod((current) => ({ ...current, weekKey }))}
+        onSelectView={setViewMode}
+      >{toolbar}</PeriodNavigation> : toolbar}
       <div id="highlights-panel" role="tabpanel" aria-labelledby={`highlight-tab-${activeTab}`} className="space-y-6">
         {activeTab === 'period' && visibleRows.length === 0 ? (
           <Card className="items-center gap-2 px-5 py-12 text-center">
