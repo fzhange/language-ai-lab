@@ -1,7 +1,7 @@
 {
   "name": "Language Lab",
   "short_name": "Language Lab",
-  "description": "English learning notes, highlights, collections and mentor sessions.",
+  "description": "English learning notes, highlights and collections.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

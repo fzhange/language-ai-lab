@@ -10,7 +10,6 @@ from typing import Any
 # ---- 各来源的标识常量（所有引用处统一从这里取，禁止散落硬编码） ----
 HIGHLIGHT_BUDDY = "highlight-buddy"
 TRANSLATOR = "translator"
-ENGLISH_MENTOR = "english-mentor"
 BACKENDS_DEMO = "backends-demo"
 
 

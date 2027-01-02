@@ -3,15 +3,10 @@
   "dependencies": ["."],
   "graphs": {
     "highlight-buddy": "./assistants/highlight_buddy/agent.py:make_highlight_buddy",
-    "translation-mentor": "./assistants/translator/mentor.py:make_translation_mentor_graph",
-    "english-mentor": "./assistants/english_mentor/agent.py:make_english_mentor"
+    "translation-mentor": "./assistants/translator/mentor.py:make_translation_mentor_graph"
   },
   "http": {
     "app": "./http_api/app.py:app"
-  },
-  "auth": {
-    "path": "./http_api/auth.py:auth",
-    "disable_studio_auth": true
   },
   "env": ".env"
 }

@@ -37,7 +37,7 @@ jobs:
           VITE_LANGGRAPH_URL: ${{ vars.VITE_LANGGRAPH_URL || 'http://localhost:2024' }}
       - name: Create entry pages for direct navigation and refresh
         run: |
-          for route in notes highlights collections mentor; do
+          for route in notes highlights collections; do
             mkdir -p "dist/$route"
             cp dist/index.html "dist/$route/index.html"
           done
