@@ -55,6 +55,10 @@ The model runs in `generic-agent-service`, not in the desktop app.
 
 ## macOS Behavior
 
+- The input card keeps Paste, Clear, optional focus, and Explain together. Service
+  status and Settings sit in the title bar, leaving the full-height reading card
+  for the translation, teaching notes, and follow-up questions. Pip animates using
+  Botkin; reduced-motion preferences are respected by the avatar and controls.
 - With English source, press the speaker icon beside Source to read the original
   word, phrase, or sentence aloud. It becomes a Stop reading button until playback
   finishes. Playback uses macOS's Samantha English voice locally, needs no model
