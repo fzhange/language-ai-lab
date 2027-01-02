@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript((answer) => {
     window.testRequests = []
     window.testClipboard = 'Hello, world.'
-    window.testSettings = { serviceUrl: 'http://127.0.0.1:2024', shortcutRegistered: true }
+    window.testSettings = { serviceUrl: 'http://127.0.0.1:2024', shortcutRegistered: true, showInMenuBar: true }
     window.testTextListener = () => {}
     window.testTranslationListener = () => {}
     window.testSpeechListener = () => {}
@@ -529,6 +529,14 @@ test('blue mentor layouts fit desktop and narrow screens with a long answer', as
     await page.setViewportSize({ width, height })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await expect(page.getByRole('button', { name: 'Explain', exact: true })).toBeVisible()
+    const source = await page.getByRole('region', { name: 'Source text', exact: true }).boundingBox()
+    const explain = await page.getByRole('button', { name: 'Explain', exact: true }).boundingBox()
+    expect(explain.y + explain.height).toBeLessThanOrEqual(source.y + source.height)
+    const readingHeight = await page.locator('.translation-output').evaluate((element) => element.clientHeight)
+    expect(readingHeight).toBeGreaterThan(width > 700 ? 500 : 120)
+    if (width > 450) {
+      expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true)
+    }
     await page.screenshot({ path: `test-results/mentor-${width}.png`, fullPage: true })
   }
 })

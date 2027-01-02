@@ -18,6 +18,7 @@ export interface TranslationRequest {
 export interface Settings {
   serviceUrl: string
   shortcutRegistered: boolean
+  showInMenuBar: boolean
 }
 
 export interface WakePayload {
@@ -34,7 +35,7 @@ export interface DesktopBridge {
   stopReading(): Promise<void>
   onSpeechState(callback: (payload: { requestId: string; speaking: boolean; error?: string }) => void): () => void
   getSettings(): Promise<Settings>
-  saveSettings(settings: Pick<Settings, 'serviceUrl'>): Promise<Settings>
+  saveSettings(settings: Pick<Settings, 'serviceUrl' | 'showInMenuBar'>): Promise<Settings>
   checkConnection(): Promise<boolean>
   readClipboard(): Promise<string>
   writeClipboard(text: string): Promise<void>

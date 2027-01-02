@@ -29,7 +29,7 @@ export default function MentorTurn({ text, number, disabled, streaming = false, 
 
   return <article className="mentor-turn" aria-label={`Explanation ${number}`}>
     <div className="mentor-turn-header">
-      <Bot name="Pip" size={40} state={streaming ? 'speaking' : 'idle'} follow={false} className="pip-bot" label="" />
+      <Bot name="Pip" size={32} state={streaming ? 'speaking' : 'idle'} follow={false} className="pip-bot" label="" />
       <span>{partial ? 'Partial explanation' : number === 1 ? 'Explanation' : `Follow-up ${number - 1}`}</span>
       <IconButton className="icon-button turn-copy" label={copied ? `Explanation ${number} copied` : `Copy explanation ${number}`} disabled={disabled} onClick={() => void copy()}>
         {copied ? <Check size={15} /> : <Copy size={15} />}

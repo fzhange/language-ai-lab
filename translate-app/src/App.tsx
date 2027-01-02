@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowRightLeft, Check, Clipboard, Copy, LoaderCircle, Send, Settings2, Square, Volume2, X } from 'lucide-react'
+import { BookOpen, Check, Clipboard, Copy, LoaderCircle, Send, Settings2, Sparkles, Square, Volume2, X } from 'lucide-react'
 import { Bot } from 'botkin'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { detectLanguage } from './language'
@@ -46,6 +46,7 @@ export default function App() {
   const [speechError, setSpeechError] = useState('')
   const [settings, setSettings] = useState<Settings>()
   const [draftUrl, setDraftUrl] = useState('')
+  const [draftMenuBar, setDraftMenuBar] = useState(true)
   const [settingsError, setSettingsError] = useState('')
   const [saving, setSaving] = useState(false)
   const [accessibilityGranted, setAccessibilityGranted] = useState(false)
@@ -366,7 +367,7 @@ export default function App() {
     setSaving(true)
     setSettingsError('')
     try {
-      setSettings(await desktop.saveSettings({ serviceUrl: draftUrl.trim() }))
+      setSettings(await desktop.saveSettings({ serviceUrl: draftUrl.trim(), showInMenuBar: draftMenuBar }))
       dialog.current?.close()
       await check()
     } catch (error) { setSettingsError(messageOf(error)) }
@@ -376,30 +377,25 @@ export default function App() {
   return (
     <Tooltip.Provider delayDuration={300}><main className="app">
       <header className="titlebar">
-        <div className="brand"><Bot name="Pip" size={62} follow={false} className="pip-bot" label="" /><div><h1>Translate</h1><span className="brand-caption">Understand, don't memorize.</span></div></div>
-        <IconButton className="icon-button" label="Settings" disabled={!settings || busy} onClick={() => {
-          setDraftUrl(settings!.serviceUrl); setSettingsError(''); dialog.current?.showModal()
-          desktop?.getAccessibilityPermission().then(setAccessibilityGranted).catch(() => {})
-        }}><Settings2 size={18} /></IconButton>
+        <div className="brand"><div className="brand-avatar"><Bot name="Pip" size={56} state={busy ? 'thinking' : 'idle'} follow={false} className="pip-bot" label="" /></div><div><h1>Translate</h1><span className="brand-caption">Understand, don't memorize.</span></div></div>
+        <div className="titlebar-tools">
+          <button className="connection" disabled={!desktop || connection === 'checking'} onClick={() => void check()} aria-label="Check service connection" title={settings?.serviceUrl}>
+            <span className={`status-dot ${connection}`} />
+            <span>{desktop ? connection === 'online' ? 'Service connected' : connection === 'checking' ? 'Connecting...' : 'Service offline' : 'Desktop connection unavailable'}</span>
+          </button>
+          <IconButton className="icon-button" label="Settings" disabled={!settings || busy} onClick={() => {
+            setDraftUrl(settings!.serviceUrl); setDraftMenuBar(settings!.showInMenuBar); setSettingsError(''); dialog.current?.showModal()
+            desktop?.getAccessibilityPermission().then(setAccessibilityGranted).catch(() => {})
+          }}><Settings2 size={18} /></IconButton>
+        </div>
       </header>
 
       <section className="workspace" aria-label="Translation workspace">
-        <div className="language-bar">
-          <div className="language-select">
-            <span className="language-code">{source.toUpperCase()}</span>
-            <span className="language-name" role="status" aria-label="Source language">{names[source]}</span>
-          </div>
-          <ArrowRight className="direction-arrow" size={18} />
-          <div className="language-select target-language">
-            <span className="language-code">{target.toUpperCase()}</span>
-            <span className="language-name" role="status" aria-label="Target language">{names[target]}</span>
-          </div>
-        </div>
-
+        <div className="sr-only" aria-live="polite"><span aria-label="Source language">{names[source]}</span><span aria-label="Target language">{names[target]}</span></div>
         <div className="panes">
           <section className="pane source-pane" aria-label="Source text">
             <div className="pane-header">
-              <span>Source</span>
+              <span className="source-label"><BookOpen size={15} />Source</span>
               <div className="pane-tools">
                 {source === 'en' && <IconButton className={`icon-button ${speaking ? 'reading' : ''}`} label={speaking || speechStarting ? 'Stop reading' : 'Read English aloud'} disabled={!desktop || !/\p{Script=Latin}/u.test(text) || count > MAX_LENGTH} onClick={() => void readAloud()}>
                   {speaking || speechStarting ? <Square size={15} /> : <Volume2 size={17} />}
@@ -427,10 +423,15 @@ export default function App() {
                 setTranslation(''); setTranslationComplete(false); setTranslationCopied(false)
                 setFocus(event.target.value); setResult(''); setHistory([]); setQuestion(''); setPendingQuestion(''); setError('')
               }} /></div>
+            <div className="source-actions">
+              {busy ? <button className="translate-button stop-button" onClick={() => void stop()}><Square size={14} />Stop</button> :
+                <button className="translate-button" aria-label="Explain" disabled={!desktop || !text.trim() || count > MAX_LENGTH} onClick={() => void translate()}><Sparkles size={16} /><span>Explain</span><kbd aria-hidden="true">↵</kbd></button>}
+              <span className="editor-hint">Shift + Enter for a new line</span>
+            </div>
           </section>
 
           <section className="pane result-pane" aria-label="Mentor explanation">
-            <div className="pane-header"><span className="mentor-label"><Bot name="Pip" size={38} state={error ? 'error' : busy ? result ? 'speaking' : 'thinking' : 'idle'} follow={false} className="pip-bot" label="" />Language mentor</span>
+            <div className="pane-header"><span className="mentor-label"><span className="mentor-avatar"><Bot name="Pip" size={50} state={error ? 'error' : busy ? result ? 'speaking' : 'thinking' : 'idle'} follow={false} className="pip-bot" label="" /></span>Language mentor</span>
               <IconButton className="icon-button conversation-copy" label={copied ? 'Conversation copied' : 'Copy conversation'} disabled={!latestAnswer || busy || !desktop} onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}<span>{copied ? 'Copied' : 'Copy all'}</span></IconButton>
             </div>
             <div ref={answerScroll} className={`translation-output ${!latestAnswer ? 'empty' : ''}`} aria-busy={busy} onScroll={() => {
@@ -438,12 +439,12 @@ export default function App() {
               followAnswer.current = el.scrollHeight - el.scrollTop - el.clientHeight < 70
             }}>
               {!busy && !latestAnswer && !translation && <div className="mentor-welcome">
-                <div className="mentor-welcome-bot"><Bot name="Pip" size={144} className="pip-bot" label="" /></div>
+                <div className="mentor-welcome-bot"><span className="welcome-sparkle" aria-hidden="true"><Sparkles size={20} /></span><Bot name="Pip" size={176} follow={false} className="pip-bot" label="" /></div>
                 <h2>A little curiosity.<br />A clearer meaning.</h2>
-                <p>Bring a word or a sentence.<br />Let's understand it in context.</p>
+                <p>Bring a word or a sentence.<br />Pip will help you make sense of it.</p>
               </div>}
               {source === 'en' && (busy || translation || latestAnswer) && <section className="direct-translation" aria-label="Chinese translation">
-                <div className="direct-translation-header"><h2>Translation</h2>
+                <div className="direct-translation-header"><h2><Sparkles size={14} />Translation</h2>
                   <IconButton className="icon-button" label={translationCopied ? 'Translation copied' : 'Copy Chinese translation'} disabled={!desktop || !translationComplete || !translation} onClick={() => void copyTranslation()}>
                     {translationCopied ? <Check size={16} /> : <Copy size={16} />}
                   </IconButton>
@@ -490,17 +491,7 @@ export default function App() {
         {count > MAX_LENGTH && <div className="limit-error" role="alert">Text is limited to 10,000 characters.</div>}
         {settings && !settings.shortcutRegistered && <div className="shortcut-warning" role="alert">Command+B is unavailable. Another app may be using this shortcut.</div>}
 
-        <div className="action-bar">
-          <button className="connection" disabled={!desktop || connection === 'checking'} onClick={() => void check()} aria-label="Check service connection" title={settings?.serviceUrl}>
-            <span className={`status-dot ${connection}`} />
-            {desktop ? connection === 'online' ? 'Service connected' : connection === 'checking' ? 'Connecting...' : 'Service offline' : 'Desktop connection unavailable'}
-          </button>
-          {busy ? <button className="translate-button stop-button" onClick={() => void stop()}><Square size={14} />Stop</button> :
-            <button className="translate-button" disabled={!desktop || !text.trim() || count > MAX_LENGTH} onClick={() => void translate()}>Explain<ArrowRight size={17} /></button>}
-        </div>
       </section>
-
-      <footer><span>Language AI Lab</span><span className="language-pair">English <ArrowRightLeft size={12} /> Chinese</span></footer>
 
       <dialog ref={dialog} aria-labelledby="settings-title" className="settings-dialog">
         <form onSubmit={(event) => void save(event)}>
@@ -508,6 +499,7 @@ export default function App() {
           <label htmlFor="service-url">Agent service URL</label>
           <input id="service-url" type="url" autoComplete="off" required value={draftUrl} onChange={(event) => setDraftUrl(event.target.value)} />
           <div className="setting-row"><span>Global shortcut</span><span className="shortcut-keys"><kbd>Command</kbd><span>+</span><kbd>B</kbd></span></div>
+          <div className="setting-row"><span>Menu bar</span><label className="menu-bar-toggle"><input type="checkbox" checked={draftMenuBar} onChange={(event) => setDraftMenuBar(event.target.checked)} />Show in menu bar</label></div>
           <div className="setting-row"><span>Accessibility</span>{accessibilityGranted ? <span className="permission-granted"><Check size={14} />Allowed</span> :
             <button className="secondary-button" type="button" onClick={() => {
               desktop?.requestAccessibilityPermission().then(setAccessibilityGranted).catch((error) => setSettingsError(messageOf(error)))
