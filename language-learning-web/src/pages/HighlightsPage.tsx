@@ -1,7 +1,7 @@
-/** 我的高亮页：查看、编辑和删除 Supabase whw_highlights，按周期、网址、标题、日期或高亮频次回顾。 */
+/** 我的高亮页：查看、编辑和删除 Supabase whw_highlights，按周期或高亮频次回顾。 */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronDown, ChevronRight, Highlighter, Pencil, Search, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ChevronRight, Highlighter, Pencil, Trash2 } from 'lucide-react'
 import { Bot } from 'botkin'
 import { AlertDialog, Dialog } from 'radix-ui'
 
@@ -10,20 +10,16 @@ import { HighlightPeriodNavigation, type HighlightPeriodViewMode } from '../comp
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-import { Input } from '../components/ui/input'
 import { Textarea } from '../components/ui/textarea'
 import { useAuth } from '../lib/auth'
 import { collectionWeekForDate, collectionWeeksInMonth, formatCollectionWeekRange, parseCollectionWeekKey } from '../lib/collection-weeks'
 import { getPluginHighlightStyle, PLUGIN_HIGHLIGHT_COLOR_OPTIONS } from '../lib/highlight-colors'
 import { supabase, type HighlightRow } from '../lib/supabase'
 
-type HighlightTab = 'period' | 'url' | 'title' | 'time' | 'frequency'
+type HighlightTab = 'period' | 'frequency'
 
 const TABS: { id: HighlightTab; label: string }[] = [
   { id: 'period', label: '按周期' },
-  { id: 'url', label: '按网址' },
-  { id: 'title', label: '按标题' },
-  { id: 'time', label: '按时间' },
   { id: 'frequency', label: '高亮频次' },
 ]
 const PAGE_SIZE = 1000
@@ -56,7 +52,6 @@ function HighlightsView() {
   const [viewMode, setViewMode] = useState<HighlightPeriodViewMode>('week')
   const [currentWeek] = useState(() => collectionWeekForDate(new Date()))
   const [period, setPeriod] = useState(() => ({ year: currentWeek.year, month: currentWeek.month, weekKey: currentWeek.key as string | null }))
-  const [search, setSearch] = useState('')
   const [expandedSelection, setExpandedSelection] = useState<string | null>(null)
   const [highlightToDelete, setHighlightToDelete] = useState<HighlightRow | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -67,7 +62,12 @@ function HighlightsView() {
   const [editColor, setEditColor] = useState('yellow')
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState('')
-  const searchInput = useRef<HTMLInputElement>(null)
+  const activeTabButton = useRef<HTMLButtonElement>(null)
+  const dialogTrigger = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    activeTabButton.current?.focus()
+  }, [activeTab])
 
   useEffect(() => {
     const client = supabase
@@ -155,29 +155,23 @@ function HighlightsView() {
     }
   }
 
-  const query = search.trim().toLocaleLowerCase()
-  const matchingRows = useMemo(() => query
-    ? rows.filter((row) => row.exact.toLocaleLowerCase().includes(query))
-    : rows, [rows, query])
-
   const weeklyRows = useMemo(() => {
     const map = new Map<string | null, HighlightRow[]>()
-    for (const row of matchingRows) {
+    for (const row of rows) {
       const key = highlightWeekKey(row.created_at)
       const items = map.get(key)
       if (items) items.push(row)
       else map.set(key, [row])
     }
     return map
-  }, [matchingRows])
+  }, [rows])
   const weekCounts = useMemo(() => new Map([...weeklyRows].map(([key, items]) => [key, items.length])), [weeklyRows])
-  const selectedWeek = period.weekKey ? parseCollectionWeekKey(period.weekKey) : null
   const visibleRows = useMemo(() => {
-    if (activeTab !== 'period') return matchingRows
+    if (activeTab !== 'period') return rows
     if (viewMode === 'week') return weeklyRows.get(period.weekKey) ?? EMPTY_HIGHLIGHTS
     const prefix = viewMode === 'month' ? `${period.year}M${period.month}W` : `${period.year}M`
-    return matchingRows.filter((row) => highlightWeekKey(row.created_at)?.startsWith(prefix))
-  }, [activeTab, viewMode, weeklyRows, matchingRows, period])
+    return rows.filter((row) => highlightWeekKey(row.created_at)?.startsWith(prefix))
+  }, [activeTab, viewMode, weeklyRows, rows, period])
   const periodName = viewMode === 'week' ? period.weekKey ? '本周' : '未知日期中' : viewMode === 'month' ? '本月' : '本年'
 
   function changeHighlightMonth(year: number, month: number) {
@@ -199,9 +193,7 @@ function HighlightsView() {
     const map = new Map<string, HighlightRow[]>()
     if (activeTab === 'frequency') return []
     for (const row of visibleRows) {
-      const key = activeTab === 'url' ? row.page_url
-        : activeTab === 'title' ? row.page_title.trim() || row.page_url
-          : activeTab === 'period' && viewMode === 'month' ? highlightWeekKey(row.created_at)!
+      const key = viewMode === 'month' ? highlightWeekKey(row.created_at)!
             : activeTab === 'period' && viewMode === 'year' ? highlightWeekKey(row.created_at)!.split('W')[0]
           : dayOf(row.created_at)
       if (!map.has(key)) map.set(key, [])
@@ -215,7 +207,7 @@ function HighlightsView() {
 
   const frequencies = useMemo(() => {
     const counts = new Map<string, { text: string; items: HighlightRow[] }>()
-    for (const row of matchingRows) {
+    for (const row of rows) {
       const text = row.exact.trim()
       if (!text) continue
       const key = text.toLocaleLowerCase()
@@ -224,7 +216,7 @@ function HighlightsView() {
       else counts.set(key, { text, items: [row] })
     }
     return [...counts.values()].sort((a, b) => b.items.length - a.items.length || a.text.localeCompare(b.text))
-  }, [matchingRows])
+  }, [rows])
 
   if (!supabaseReady) {
     return (
@@ -248,31 +240,14 @@ function HighlightsView() {
     )
   }
 
-  return (
-    <div className="mx-auto w-full max-w-[96rem] space-y-4 px-4 py-4 sm:px-6">
-      <section aria-label="高亮浏览工具" className="rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50/70 p-4 shadow-sm sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-5">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Bot name="Fern" size={64} className="pip-bot shrink-0" label="" />
-            <div className="min-w-0 flex-1">
-              <h2 className="text-xl font-semibold tracking-tight">我的高亮</h2>
-              <p className="text-sm text-muted-foreground">按周、月、年回顾阅读中的词句与理解</p>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
-              {query && <span role="status" className="text-xs text-muted-foreground">找到 {matchingRows.length} 条</span>}
-              <Badge variant="secondary" className="rounded-full border border-primary/10 bg-accent px-3 py-1 text-primary">{rows.length} 条</Badge>
-            </div>
-          </div>
-          <div className="relative w-full lg:w-80 xl:w-96">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input ref={searchInput} type="search" aria-label="搜索高亮" placeholder="搜索高亮的词语或短语" value={search} onChange={(event) => setSearch(event.target.value)} className="h-11 rounded-xl sm:h-10 border-blue-100 bg-white pl-10 pr-10 shadow-sm" />
-            {search && <Button type="button" size="icon-sm" variant="ghost" aria-label="清空搜索" onClick={() => setSearch('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"><X className="size-4" /></Button>}
-          </div>
-        </div>
-        <div role="tablist" aria-label="高亮查看方式" className="mt-3 flex gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 sm:grid sm:grid-cols-5">
+  const toolbar = (
+      <section aria-label="高亮浏览工具" className="flex shrink-0 flex-wrap items-center gap-4">
+        <Badge variant="outline">{rows.length} 条</Badge>
+        <div role="tablist" aria-label="高亮查看方式" className="inline-flex gap-1 rounded-xl border bg-secondary/50 p-1">
           {TABS.map(({ id, label }, index) => (
             <button
               key={id}
+              ref={activeTab === id ? activeTabButton : undefined}
               id={`highlight-tab-${id}`}
               type="button"
               role="tab"
@@ -296,28 +271,17 @@ function HighlightsView() {
           ))}
         </div>
       </section>
+  )
+
+  return (
+    <div className="mx-auto w-full min-w-0 space-y-4 px-4 py-4 sm:px-6">
+      {activeTab === 'period' ? <HighlightPeriodNavigation viewMode={viewMode} year={period.year} month={period.month} selectedWeekKey={period.weekKey} currentWeek={currentWeek} counts={weekCounts} onChangeMonth={changeHighlightMonth} onSelectWeek={(weekKey) => setPeriod((current) => ({ ...current, weekKey }))} onSelectView={setViewMode}>{toolbar}</HighlightPeriodNavigation> : toolbar}
       <div id="highlights-panel" role="tabpanel" aria-labelledby={`highlight-tab-${activeTab}`} className="space-y-6">
-        {activeTab === 'period' && <>
-          <HighlightPeriodNavigation viewMode={viewMode} year={period.year} month={period.month} selectedWeekKey={period.weekKey} currentWeek={currentWeek} counts={weekCounts} onChangeMonth={changeHighlightMonth} onSelectWeek={(weekKey) => setPeriod((current) => ({ ...current, weekKey }))} onSelectView={setViewMode} />
-          <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/10 bg-gradient-to-r from-accent/70 via-card to-card px-5 py-5 sm:px-6">
-            <div>
-              <h3 className="text-lg font-semibold">{viewMode === 'week' ? selectedWeek?.key ?? '未知日期的高亮' : `${period.year} 年${viewMode === 'month' ? ` ${period.month} 月` : ''}`}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{viewMode === 'week' && selectedWeek ? `${formatCollectionWeekRange(selectedWeek)} · ` : ''}{visibleRows.length} 条{query ? '匹配高亮' : '高亮'}{viewMode === 'week' ? '' : viewMode === 'month' ? ' · 按周回顾' : ' · 按月回顾'}</p>
-            </div>
-            <span className="text-sm text-muted-foreground">按创建日期归档</span>
-          </header>
-        </>}
-        {query && matchingRows.length === 0 ? (
-          <Card className="items-center gap-2 px-5 py-12 text-center">
-            <Search aria-hidden="true" className="size-6 text-muted-foreground" />
-            <p className="font-medium">没有找到匹配的高亮</p>
-            <p className="text-sm text-muted-foreground">试试其他词语，或清空搜索查看全部高亮。</p>
-          </Card>
-        ) : activeTab === 'period' && visibleRows.length === 0 ? (
+        {activeTab === 'period' && visibleRows.length === 0 ? (
           <Card className="items-center gap-2 px-5 py-12 text-center">
             <Highlighter aria-hidden="true" className="size-6 text-muted-foreground" />
-            <p className="font-medium">{query ? `${periodName}没有匹配的高亮` : viewMode === 'week' && !period.weekKey ? '没有未知日期的高亮' : `${periodName}还没有高亮`}</p>
-            <p className="text-sm text-muted-foreground">{query ? '切换周、月份或年份，查看其他匹配记录，或清空搜索。' : '切换周、月份或年份，回顾之前记录的词句与理解。'}</p>
+            <p className="font-medium">{viewMode === 'week' && !period.weekKey ? '没有未知日期的高亮' : `${periodName}还没有高亮`}</p>
+            <p className="text-sm text-muted-foreground">切换周、月份或年份，回顾之前记录的词句与理解。</p>
           </Card>
         ) : activeTab === 'frequency' ? (
           <div className="space-y-4">
@@ -370,8 +334,8 @@ function HighlightsView() {
                               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                                 <a href={item.page_url} target="_blank" rel="noreferrer" aria-label={`来源：${item.page_title || item.page_url}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">打开原网页<ArrowUpRight className="size-4" /></a>
                                 <div className="ml-auto flex items-center gap-1">
-                                  <Button type="button" size="icon-sm" variant="ghost" disabled={saving} aria-label={'编辑高亮：' + item.exact} title="编辑高亮" className="text-muted-foreground hover:text-primary" onClick={() => openHighlightEditor(item)}><Pencil /></Button>
-                                  <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="text-muted-foreground hover:text-destructive" onClick={() => { setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
+                                  <Button type="button" size="icon-sm" variant="ghost" disabled={saving} aria-label={'编辑高亮：' + item.exact} title="编辑高亮" className="text-muted-foreground hover:text-primary" onClick={(event) => { dialogTrigger.current = event.currentTarget; openHighlightEditor(item) }}><Pencil /></Button>
+                                  <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="text-muted-foreground hover:text-destructive" onClick={(event) => { dialogTrigger.current = event.currentTarget; setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
                                 </div>
                               </div>
                             </div>
@@ -391,13 +355,8 @@ function HighlightsView() {
             <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-secondary/40 px-4 py-4 sm:gap-3 sm:px-5">
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-lg font-semibold">
-                  {activeTab === 'url' ? (
-                    <a href={key} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1.5 text-primary hover:underline">
-                      <span className="truncate">{items[0].page_title || key}</span><ArrowUpRight className="size-4 shrink-0" />
-                    </a>
-                  ) : groupWeek ? `第 ${groupWeek.index} 周` : groupMonth ? `${period.year} 年 ${groupMonth} 月` : key}
+                  {groupWeek ? `第 ${groupWeek.index} 周` : groupMonth ? `${period.year} 年 ${groupMonth} 月` : key}
                 </h3>
-                {activeTab === 'url' && <p className="truncate text-sm text-muted-foreground" title={key}>{key}</p>}
                 {groupWeek && <p className="text-sm text-muted-foreground">{formatCollectionWeekRange(groupWeek)}</p>}
               </div>
               <Badge variant="outline">{items.length} 条</Badge>
@@ -414,7 +373,7 @@ function HighlightsView() {
                       </mark>
                     </p>
                     <a href={item.page_url} target="_blank" rel="noreferrer" title={item.page_url} aria-label={`来源：${item.page_title || item.page_url}`} className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 self-start sm:min-h-0 text-sm text-primary hover:underline sm:ml-auto sm:max-w-[40%] sm:shrink-0">
-                      <span className="truncate">{activeTab === 'url' ? '打开原网页' : activeTab === 'title' ? item.page_url : item.page_title || item.page_url}</span><ArrowUpRight className="size-4 shrink-0" />
+                      <span className="truncate">{item.page_title || item.page_url}</span><ArrowUpRight className="size-4 shrink-0" />
                     </a>
                   </div>
                   {item.note && (
@@ -430,8 +389,8 @@ function HighlightsView() {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <span>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</span>
                     <div className="flex items-center gap-1">
-                      <Button type="button" size="icon-sm" variant="ghost" disabled={saving} aria-label={'编辑高亮：' + item.exact} title="编辑高亮" className="text-muted-foreground hover:text-primary" onClick={() => openHighlightEditor(item)}><Pencil /></Button>
-                      <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="text-muted-foreground hover:text-destructive" onClick={() => { setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
+                      <Button type="button" size="icon-sm" variant="ghost" disabled={saving} aria-label={'编辑高亮：' + item.exact} title="编辑高亮" className="text-muted-foreground hover:text-primary" onClick={(event) => { dialogTrigger.current = event.currentTarget; openHighlightEditor(item) }}><Pencil /></Button>
+                      <Button type="button" size="icon-sm" variant="ghost" disabled={deleting} aria-label={'删除高亮：' + item.exact} title="删除高亮" className="text-muted-foreground hover:text-destructive" onClick={(event) => { dialogTrigger.current = event.currentTarget; setHighlightToDelete(item); setDeleteError('') }}><Trash2 /></Button>
                     </div>
                   </div>
                 </li>
@@ -446,7 +405,7 @@ function HighlightsView() {
           <AlertDialog.Content
             className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-card p-5 text-card-foreground shadow-lg"
             onEscapeKeyDown={(event) => { if (deleting) event.preventDefault() }}
-            onCloseAutoFocus={(event) => { event.preventDefault(); searchInput.current?.focus() }}
+            onCloseAutoFocus={(event) => { event.preventDefault(); (dialogTrigger.current?.isConnected ? dialogTrigger.current : activeTabButton.current)?.focus() }}
           >
             <AlertDialog.Title className="text-lg font-semibold">删除这条高亮？</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">这条高亮及其笔记、心得将从高亮列表中移除，并同步到插件。</AlertDialog.Description>
@@ -471,7 +430,7 @@ function HighlightsView() {
                 void saveHighlightEdit()
               }
             }}
-            onCloseAutoFocus={(event) => { event.preventDefault(); searchInput.current?.focus() }}
+            onCloseAutoFocus={(event) => { event.preventDefault(); (dialogTrigger.current?.isConnected ? dialogTrigger.current : activeTabButton.current)?.focus() }}
           >
             <Dialog.Title className="text-2xl font-semibold">编辑高亮</Dialog.Title>
             <Dialog.Description className="mt-2 text-base text-muted-foreground">修改这条高亮的笔记、心得与颜色，保存后同步到插件。</Dialog.Description>

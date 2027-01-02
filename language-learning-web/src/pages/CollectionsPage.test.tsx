@@ -81,7 +81,7 @@ describe('weekly collections', () => {
     const selectedWeek = screen.getByRole('button', { name: new RegExp(currentWeek.key) })
     expect(selectedWeek).toHaveAttribute('aria-pressed', 'true')
     expect(within(selectedWeek).getByText(`W${currentWeek.index}`)).toBeInTheDocument()
-    expect(within(selectedWeek).getByText(formatCollectionWeekRange(currentWeek, true))).toBeInTheDocument()
+    expect(selectedWeek).toHaveAttribute('title', formatCollectionWeekRange(currentWeek))
     expect(within(selectedWeek).getByText('1', { selector: 'span' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '显示全部' })).toBeNull()
     expect(screen.queryByRole('button', { name: '收起' })).toBeNull()
@@ -357,6 +357,6 @@ describe('weekly collections', () => {
   it('exposes the collection route in the application shell', async () => {
     render(<MemoryRouter initialEntries={['/collections']}><App /></MemoryRouter>)
     expect(screen.getByRole('link', { name: '我的收藏' })).toHaveAttribute('href', '/collections')
-    expect(await screen.findByRole('heading', { name: '我的收藏' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '新增收藏' })).toBeInTheDocument()
   })
 })

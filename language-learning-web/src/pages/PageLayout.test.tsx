@@ -91,14 +91,14 @@ function CurrentLocation() {
 }
 
 describe('note selection persistence', () => {
-  it('opens the knowledge base from the home route with four navigation entries', async () => {
+  it('opens the knowledge base from the home route with three navigation entries', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/notes')
       ? { ok: true, json: async () => [{ path: 'one.md', title: 'One' }] }
       : { ok: true, text: async () => '# A note' })))
     render(<MemoryRouter initialEntries={['/']}><App /><CurrentLocation /></MemoryRouter>)
     expect(await screen.findByRole('article')).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/notes')
-    expect(within(screen.getByRole('navigation', { name: '主导航' })).getAllByRole('link')).toHaveLength(4)
+    expect(within(screen.getByRole('navigation', { name: '主导航' })).getAllByRole('link')).toHaveLength(3)
   })
 
   it('keeps the selected note in the URL and restores it after a reload', async () => {
@@ -232,7 +232,7 @@ describe('reading sidebar collapse', () => {
     expect(screen.getByRole('button', { name: '展开主导航' })).toHaveAttribute('aria-expanded', 'false')
     const navigation = screen.getByRole('navigation', { name: '主导航' })
     expect(navigation).toHaveClass('md:w-18')
-    expect(within(navigation).getAllByRole('link')).toHaveLength(4)
+    expect(within(navigation).getAllByRole('link')).toHaveLength(3)
     expect(within(navigation).getByRole('link', { name: '知识库笔记' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('button', { name: '收起知识目录' })).toHaveAttribute('aria-expanded', 'true')
 
@@ -322,13 +322,10 @@ describe('reading sidebar collapse', () => {
 })
 
 describe('page readability', () => {
-  it.each([
-    ['highlights', HighlightsPage, '我的高亮'],
-  ])('%s uses the wider content area and larger page heading', async (_page, Page, title) => {
-    renderPage(<Page />)
-    const heading = await screen.findByRole('heading', { name: title })
-    expect(heading).toHaveClass('text-xl')
-    expect(heading.closest('.mx-auto')).toHaveClass('max-w-[96rem]', 'px-4', 'sm:px-6')
+  it('uses the wider content area for highlight review', async () => {
+    renderPage(<HighlightsPage />)
+    const tools = await screen.findByRole('region', { name: '高亮浏览工具' })
+    expect(tools.closest('.mx-auto')).toHaveClass('w-full', 'min-w-0', 'px-4', 'sm:px-6')
   })
 
   it('makes note reading content wider and easier to read', async () => {
@@ -391,156 +388,15 @@ describe('page readability', () => {
 })
 
 describe('highlight organization', () => {
-  it('keeps the compact header and search on one desktop row with tabs below', async () => {
+  it('offers only period and frequency views without search or a duplicate summary', async () => {
     highlights.rows = [makeHighlight('a')]
     renderPage(<HighlightsPage />)
     const tools = await screen.findByRole('region', { name: '高亮浏览工具' })
-    const heading = within(tools).getByRole('heading', { name: '我的高亮' })
-    const search = within(tools).getByRole('searchbox', { name: '搜索高亮' })
-    expect(tools).toHaveClass('p-4', 'sm:p-5')
-    const toolbarRow = heading.closest('.lg\\:flex-row')
-    expect(toolbarRow).toContainElement(search)
-    expect(toolbarRow).toHaveClass('flex-col', 'lg:flex-row')
-    expect(within(tools).queryByText('快速查找')).not.toBeInTheDocument()
+    expect(within(tools).queryByRole('searchbox')).toBeNull()
     expect(within(tools).getByText('1 条')).toBeInTheDocument()
     const tabs = within(tools).getByRole('tablist', { name: '高亮查看方式' })
-    expect(tabs).toHaveClass('mt-3', 'overflow-x-auto', 'sm:grid-cols-5')
-    expect(within(tabs).getAllByRole('tab')).toHaveLength(5)
-    expect(within(tabs).getByRole('tab', { name: '按周期' })).toHaveAttribute('aria-selected', 'true')
-  })
-
-  it('searches only highlighted text, ignoring case and surrounding whitespace', async () => {
-    highlights.rows = [
-      makeHighlight('a', { exact: 'MORTALITY', note: 'definition' }),
-      makeHighlight('b', { exact: 'stems', note: 'mortality', page_title: 'mortality journal' }),
-      makeHighlight('c', { exact: 'immortality', page_url: 'https://example.com/mortality' }),
-    ]
-    renderPage(<HighlightsPage />)
-    const search = await screen.findByRole('searchbox', { name: '搜索高亮' })
-    await userEvent.click(screen.getByRole('tab', { name: '按网址' }))
-    await userEvent.type(search, '  MoRtAlItY  ')
-    const panel = screen.getByRole('tabpanel')
-    expect(within(panel).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(panel).getByText('MORTALITY')).toBeInTheDocument()
-    expect(within(panel).getByText('immortality')).toBeInTheDocument()
-    expect(within(panel).queryByText('stems')).not.toBeInTheDocument()
-    expect(screen.getByText('3 条')).toBeInTheDocument()
-    expect(screen.getByText('找到 2 条')).toBeInTheDocument()
-  })
-
-  it('keeps search active when switching views and counts matching highlights in frequency view', async () => {
-    highlights.rows = [
-      makeHighlight('a', { exact: 'Remember' }),
-      makeHighlight('b', { exact: ' remember ', page_url: 'https://example.com/b' }),
-      makeHighlight('c', { exact: 'Forget', note: 'remember' }),
-    ]
-    renderPage(<HighlightsPage />)
-    const search = await screen.findByRole('searchbox', { name: '搜索高亮' })
-    await userEvent.type(search, 'remember')
-    const user = userEvent.setup()
-    for (const tab of ['按标题', '按时间', '高亮频次']) {
-      await user.click(screen.getByRole('tab', { name: tab }))
-      expect(search).toHaveValue('remember')
-      expect(screen.getByText('找到 2 条')).toBeInTheDocument()
-      expect(within(screen.getByRole('tabpanel')).queryByText('Forget')).not.toBeInTheDocument()
-    }
-    const panel = screen.getByRole('tabpanel')
-    expect(within(panel).getByText('2 次')).toBeInTheDocument()
-    expect(within(panel).getByText('1 条不同的高亮')).toBeInTheDocument()
-  })
-
-  it('shows no-results feedback and lets the reader clear the search', async () => {
-    highlights.rows = [makeHighlight('a', { exact: 'stems' })]
-    renderPage(<HighlightsPage />)
-    const search = await screen.findByRole('searchbox', { name: '搜索高亮' })
-    await userEvent.click(screen.getByRole('tab', { name: '按网址' }))
-    await userEvent.type(search, 'missing')
-    expect(screen.getByText('找到 0 条')).toBeInTheDocument()
-    expect(within(screen.getByRole('tabpanel')).getByText('没有找到匹配的高亮')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '清空搜索' }))
-    expect(search).toHaveValue('')
-    expect(within(screen.getByRole('tabpanel')).getByText('stems')).toBeInTheDocument()
-  })
-
-  it('groups the same title from different URLs while keeping each original source link', async () => {
-    highlights.rows = [
-      makeHighlight('a'),
-      makeHighlight('b', { page_url: 'https://example.com/b', exact: 'Remember' }),
-    ]
-    const user = userEvent.setup()
-    renderPage(<HighlightsPage />)
-    await user.click(await screen.findByRole('tab', { name: '按网址' }))
-    expect(screen.getByRole('tab', { name: '按网址' })).toHaveAttribute('aria-selected', 'true')
-    expect(within(screen.getByRole('tabpanel')).getAllByRole('heading', { name: 'Shared title' })).toHaveLength(2)
-    expect(screen.getByText('https://example.com/a')).toBeInTheDocument()
-    expect(screen.getByText('https://example.com/b')).toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: '按标题' }))
-    const panel = screen.getByRole('tabpanel')
-    expect(within(panel).getAllByRole('heading', { name: 'Shared title' })).toHaveLength(1)
-    expect(within(panel).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(panel).getAllByRole('link', { name: /来源/ }).map((link) => link.getAttribute('href')))
-      .toEqual(['https://example.com/a', 'https://example.com/b'])
-    expect(within(panel).getByText('https://example.com/a')).toBeInTheDocument()
-    expect(within(panel).getByText('https://example.com/b')).toBeInTheDocument()
-  })
-
-  it('keeps the URL group header and links each highlight from its top-right corner', async () => {
-    highlights.rows = [
-      makeHighlight('a', { exact: 'First phrase' }),
-      makeHighlight('b', { exact: 'Second phrase' }),
-    ]
-    renderPage(<HighlightsPage />)
-    await userEvent.click(await screen.findByRole('tab', { name: '按网址' }))
-    const panel = await screen.findByRole('tabpanel')
-    const heading = within(panel).getByRole('heading', { name: 'Shared title' })
-    expect(within(heading).getByRole('link')).toHaveAttribute('href', 'https://example.com/a')
-    expect(within(panel).getByText('https://example.com/a')).toBeInTheDocument()
-    for (const phrase of ['First phrase', 'Second phrase']) {
-      const item = within(panel).getByText(phrase).closest('li')!
-      const source = within(item).getByRole('link', { name: /来源/ })
-      expect(source).toHaveAttribute('href', 'https://example.com/a')
-      expect(source).toHaveTextContent('打开原网页')
-      expect(source).toHaveAttribute('title', 'https://example.com/a')
-      expect(within(item).getByText(phrase).closest('p')?.parentElement).toContainElement(source)
-      expect(source).toHaveClass('sm:ml-auto')
-    }
-  })
-
-  it('places each source link beside its highlight on desktop and below it on narrow screens', async () => {
-    highlights.rows = [makeHighlight('a', {
-      exact: 'Saved phrase', note: 'Reading note',
-      page_url: 'https://example.com/a/very/long/source/path',
-    })]
-    renderPage(<HighlightsPage />)
-    const user = userEvent.setup()
-    for (const tab of ['按标题', '按时间']) {
-      await user.click(await screen.findByRole('tab', { name: tab }))
-      const item = within(screen.getByRole('tabpanel')).getByRole('listitem')
-      const phrase = within(item).getByText('Saved phrase')
-      const source = within(item).getByRole('link', { name: /来源/ })
-      expect(source).toHaveAttribute('href', 'https://example.com/a/very/long/source/path')
-      expect(source).toHaveAttribute('title', 'https://example.com/a/very/long/source/path')
-      expect(phrase.closest('p')?.parentElement).toContainElement(source)
-      expect(phrase.closest('p')?.parentElement).toHaveClass('flex-col', 'sm:flex-row')
-      expect(source.querySelector('span')).toHaveClass('truncate')
-      expect(within(item).getByText('Reading note')).toBeInTheDocument()
-    }
-  })
-
-  it('groups highlights by their local calendar day, including missing dates', async () => {
-    highlights.rows = [
-      makeHighlight('a'),
-      makeHighlight('b', { created_at: '2025-01-02T18:00:00' }),
-      makeHighlight('c', { created_at: '2025-01-03T12:00:00' }),
-      makeHighlight('d', { created_at: undefined }),
-    ]
-    const user = userEvent.setup()
-    renderPage(<HighlightsPage />)
-    await user.click(await screen.findByRole('tab', { name: '按时间' }))
-    const panel = screen.getByRole('tabpanel')
-    expect(within(panel).getAllByRole('heading', { name: /2025年1月2日/ })).toHaveLength(1)
-    expect(within(panel).getByRole('heading', { name: '未知日期' })).toBeInTheDocument()
-    expect(within(panel).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(tabs).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['按周期', '高亮频次'])
+    expect(screen.queryByText('按创建日期归档')).toBeNull()
   })
 
   it('counts entire selected text ignoring case and surrounding whitespace, not words in sentences', async () => {
@@ -618,15 +474,4 @@ describe('highlight organization', () => {
     expect(highlights.sortColumns).toEqual(['created_at', 'id', 'created_at', 'id'])
   }, 15000)
 
-  it('buckets UTC timestamps by the reader’s local calendar day', async () => {
-    vi.stubEnv('TZ', 'America/Los_Angeles')
-    highlights.rows = [
-      makeHighlight('late', { created_at: '2025-01-03T03:00:00Z' }),
-      makeHighlight('early', { created_at: '2025-01-02T04:00:00Z' }),
-    ]
-    renderPage(<HighlightsPage />)
-    await userEvent.setup().click(await screen.findByRole('tab', { name: '按时间' }))
-    expect(within(screen.getByRole('tabpanel')).getByRole('heading', { name: '2025年1月2日' })).toBeInTheDocument()
-    expect(within(screen.getByRole('tabpanel')).getByRole('heading', { name: '2025年1月1日' })).toBeInTheDocument()
-  })
 })

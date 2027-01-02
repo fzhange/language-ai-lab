@@ -359,20 +359,13 @@ function CollectionsView({ user }: { user: User }) {
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[96rem] space-y-5 px-4 py-4 pb-8 sm:space-y-6 sm:px-6 sm:py-8">
-      <header className="flex flex-wrap items-center justify-between gap-5">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <Bot name="Jelly" size={72} className="pip-bot shrink-0" label="" />
-          <div className="min-w-0"><h1 className="text-xl sm:text-2xl font-semibold tracking-tight">我的收藏</h1><p className="mt-1 text-sm text-muted-foreground">按周整理收藏，按月、按年回顾理解与发现。</p></div>
-        </div>
-        <Button type="button" onClick={startNew} disabled={pending} className="w-full sm:w-auto"><Plus />新增收藏</Button>
-      </header>
-
-      <div role="group" aria-label="查看范围" className="inline-flex rounded-lg border bg-secondary/50 p-1">
-        {(['week', 'month', 'year'] as const).map((mode) => <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => selectView(mode)} className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${viewMode === mode ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{mode === 'week' ? '按周' : mode === 'month' ? '按月' : '按年'}</button>)}
-      </div>
-
+    <div className="mx-auto w-full min-w-0 space-y-4 px-4 py-4 pb-8 sm:px-6">
       <section aria-label={viewMode === 'week' ? '周分类' : viewMode === 'month' ? '月分类' : '年分类'} className="flex flex-wrap items-center gap-3 border-b pb-4">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="查看范围" className="order-1 inline-flex shrink-0 rounded-lg border bg-secondary/50 p-1">
+          {(['week', 'month', 'year'] as const).map((mode) => <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => selectView(mode)} className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${viewMode === mode ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{mode === 'week' ? '按周' : mode === 'month' ? '按月' : '按年'}</button>)}
+        </div>
         {viewMode === 'year' ? <div className="flex items-center gap-1">
           <Button type="button" variant="ghost" size="icon-sm" aria-label="上一年" disabled={year <= 1} onClick={() => changeYear(-1)}><ChevronLeft /></Button>
           <span className="min-w-24 text-center text-sm font-semibold tabular-nums">{year} 年</span>
@@ -404,28 +397,30 @@ function CollectionsView({ user }: { user: User }) {
           </Popover.Root>
           <Button type="button" variant="ghost" size="icon-sm" aria-label="下个月" onClick={() => changeMonth(1)}><ChevronRight /></Button>
         </div>}
-        {viewMode === 'month' && <div role="group" aria-label="月份分类" className="relative flex w-full min-w-0 basis-full sm:w-auto sm:flex-1 gap-1.5 overflow-x-auto pb-1 sm:min-w-0">
+        <Button type="button" onClick={startNew} disabled={pending} className="order-2"><Plus />新增收藏</Button>
+        </div>
+        </div>
+        {viewMode === 'month' && <div role="group" aria-label="月份分类" className="relative flex w-full min-w-0 basis-full gap-1.5 overflow-x-auto pb-1">
           {MONTH_NAMES.map((name, index) => {
             const value = index + 1
             const selected = value === month
-            return <button key={name} type="button" aria-pressed={selected} aria-label={`${year} 年 ${name}`} onClick={() => chooseMonth(year, value)} className={`flex h-16 min-w-10 flex-1 items-center justify-center rounded-md border px-1 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 sm:text-sm ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>{name}</button>
+            return <button key={name} type="button" aria-pressed={selected} aria-label={`${year} 年 ${name}`} onClick={() => chooseMonth(year, value)} className={`flex min-h-11 min-w-14 flex-1 items-center justify-center rounded-lg border px-3 text-sm font-semibold whitespace-nowrap tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>{name}</button>
           })}
         </div>}
         {viewMode === 'week' && <>
-        <div className="relative flex w-full min-w-0 basis-full sm:w-auto sm:flex-1 gap-2 overflow-x-auto pb-1 sm:min-w-0">
+        <div className="relative flex w-full min-w-0 flex-1 basis-full gap-2 overflow-x-auto pb-1">
           {weeks.map((week) => {
             const selected = selectedWeekKey === week.key
             const count = archive.counts[week.key] ?? 0
-            return <button key={week.key} type="button" aria-pressed={selected} aria-label={`${week.key}，${formatCollectionWeekRange(week)}，${count} 篇`} onClick={() => selectWeek(week.key)} className={`group flex h-16 min-w-32 flex-1 flex-col justify-center rounded-md border px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>
+            return <button key={week.key} type="button" aria-pressed={selected} title={formatCollectionWeekRange(week)} aria-label={`${week.key}，${formatCollectionWeekRange(week)}，${count} 篇`} onClick={() => selectWeek(week.key)} className={`group flex min-h-11 min-w-24 flex-1 items-center gap-2 rounded-lg border px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="text-sm font-semibold">W{week.index}</span>
                 <span className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${selected ? 'bg-primary text-primary-foreground' : count > 0 ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground'}`}>{count}<span className="sr-only"> 篇</span></span>
               </span>
-              <span className={`mt-1 text-xs tabular-nums ${selected ? 'text-primary/75' : 'text-muted-foreground'}`}>{formatCollectionWeekRange(week, true)}</span>
             </button>
           })}
+        <button type="button" aria-pressed={selectedWeekKey === null} onClick={() => selectWeek(null)} className={`flex min-h-11 min-w-32 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selectedWeekKey === null ? 'border-primary bg-accent text-primary' : 'bg-card text-muted-foreground hover:border-primary/35 hover:bg-secondary/60 hover:text-foreground'}`}><Inbox className="size-4" /><span>未分类</span><span className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${selectedWeekKey === null ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}>{archive.unassignedCount}</span></button>
         </div>
-        <button type="button" aria-pressed={selectedWeekKey === null} onClick={() => selectWeek(null)} className={`flex h-16 shrink-0 items-center gap-2 rounded-md border px-3 text-xs transition-colors ${selectedWeekKey === null ? 'border-primary bg-accent text-primary' : 'bg-card text-muted-foreground hover:border-primary/35 hover:bg-secondary/60 hover:text-foreground'}`}><Inbox className="size-4" /><span>未分类</span><span className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${selectedWeekKey === null ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}>{archive.unassignedCount}</span></button>
         </>}
       </section>
 

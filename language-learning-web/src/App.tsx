@@ -1,6 +1,6 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { lazy, Suspense, useEffect } from 'react'
-import { BookOpenText, Bookmark, ChevronRight, Highlighter, LogOut, MessageCircle, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react'
+import { useEffect } from 'react'
+import { BookOpenText, Bookmark, ChevronRight, Highlighter, LogOut, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react'
 import { Bot } from 'botkin'
 
 import { AuthGate } from './components/AuthGate'
@@ -11,13 +11,10 @@ import { CollectionsPage } from './pages/CollectionsPage'
 import { HighlightsPage } from './pages/HighlightsPage'
 import { NotesPage } from './pages/NotesPage'
 
-const MentorPage = lazy(() => import('./pages/MentorPage').then(module => ({ default: module.MentorPage })))
-
 const NAV_ITEMS = [
   { to: '/notes', label: '知识库笔记', description: '整理知识，建立语言直觉', icon: BookOpenText, end: false },
-  { to: '/highlights', label: '我的高亮', description: '从你的阅读中发现新知', icon: Highlighter, end: false },
-  { to: '/collections', label: '我的收藏', description: '留住好词好句，标出灵感', icon: Bookmark, end: false },
-  { to: '/mentor', label: '意境', description: '通过意境，真正理解英语', icon: MessageCircle, end: false },
+  { to: '/highlights', label: '我的高亮', description: '从你的阅读中发现新知', icon: Highlighter, mascot: 'Fern' as const, end: false },
+  { to: '/collections', label: '我的收藏', description: '留住好词好句，标出灵感', icon: Bookmark, mascot: 'Jelly' as const, end: false },
 ]
 
 function Shell() {
@@ -44,7 +41,7 @@ function Shell() {
           </div>
         </div>
         {!navigationCollapsed && <p className="hidden px-3 pb-3 text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase md:block">学习空间</p>}
-        <div className="grid grid-cols-4 gap-1 md:flex md:flex-col">
+        <div className="grid grid-cols-3 gap-1 md:flex md:flex-col">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
             return (
@@ -89,6 +86,7 @@ function Shell() {
             <span className="hidden text-muted-foreground sm:inline">学习空间</span>
             <ChevronRight className="hidden size-4 text-muted-foreground/60 sm:inline" />
             <span className="font-semibold">{current.label}</span>
+            {current.mascot && <Bot name={current.mascot} size={40} follow={false} className="pip-bot shrink-0" label="" />}
           </div>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Sparkles className="size-4 text-primary" />
@@ -102,7 +100,6 @@ function Shell() {
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/highlights" element={<HighlightsPage />} />
             <Route path="/collections" element={<CollectionsPage />} />
-            <Route path="/mentor" element={<Suspense fallback={<p role="status" className="p-6 text-muted-foreground">正在准备意境…</p>}><MentorPage /></Suspense>} />
           </Routes>
         </div>
       </main>

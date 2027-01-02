@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { Popover } from 'radix-ui'
 
@@ -8,6 +8,7 @@ import { collectionWeeksInMonth, formatCollectionWeekRange, shiftCollectionMonth
 export type HighlightPeriodViewMode = 'week' | 'month' | 'year'
 
 interface HighlightPeriodNavigationProps {
+  children: ReactNode
   viewMode: HighlightPeriodViewMode
   year: number
   month: number
@@ -19,7 +20,7 @@ interface HighlightPeriodNavigationProps {
   onSelectView: (mode: HighlightPeriodViewMode) => void
 }
 
-export function HighlightPeriodNavigation({ viewMode, year, month, selectedWeekKey, currentWeek, counts, onChangeMonth, onSelectWeek, onSelectView }: HighlightPeriodNavigationProps) {
+export function HighlightPeriodNavigation({ children, viewMode, year, month, selectedWeekKey, currentWeek, counts, onChangeMonth, onSelectWeek, onSelectView }: HighlightPeriodNavigationProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pickerYear, setPickerYear] = useState(year)
   const weeks = collectionWeeksInMonth(year, month)
@@ -36,8 +37,10 @@ export function HighlightPeriodNavigation({ viewMode, year, month, selectedWeekK
 
   return (
     <section aria-label={viewMode === 'week' ? '高亮周分类' : viewMode === 'month' ? '高亮月分类' : '高亮年分类'} className="flex flex-wrap items-center gap-3 border-b pb-4">
-      <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:gap-3">
-      <div role="group" aria-label="查看范围" className="inline-flex shrink-0 rounded-lg border bg-secondary/50 p-1">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-3">
+      {children}
+      <div className="ml-auto flex flex-wrap items-center gap-3">
+      <div role="group" aria-label="查看范围" className="order-last inline-flex shrink-0 rounded-lg border bg-secondary/50 p-1">
         {(['week', 'month', 'year'] as const).map((mode) => <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => onSelectView(mode)} className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${viewMode === mode ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{mode === 'week' ? '按周' : mode === 'month' ? '按月' : '按年'}</button>)}
       </div>
       {viewMode === 'year' ? <div className="flex shrink-0 items-center gap-1">
@@ -79,23 +82,23 @@ export function HighlightPeriodNavigation({ viewMode, year, month, selectedWeekK
         <Button type="button" variant="ghost" size="icon-sm" aria-label="下个月" disabled={year === 9999 && month === 12} onClick={() => changeMonth(1)}><ChevronRight /></Button>
       </div>}
       </div>
+      </div>
       {viewMode === 'week' && <>
-      <div className="relative flex w-full min-w-0 basis-full sm:w-auto sm:flex-1 gap-2 overflow-x-auto pb-1 sm:min-w-0">
+      <div className="relative flex w-full min-w-0 flex-1 basis-full gap-2 overflow-x-auto pb-1">
         {weeks.map((week) => {
           const selected = selectedWeekKey === week.key
           const count = counts.get(week.key) ?? 0
-          return <button key={week.key} type="button" aria-pressed={selected} aria-label={`${week.key}，${formatCollectionWeekRange(week)}，${count} 条`} onClick={() => onSelectWeek(week.key)} className={`flex h-16 min-w-32 flex-1 flex-col justify-center rounded-md border px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>
+          return <button key={week.key} type="button" aria-pressed={selected} title={formatCollectionWeekRange(week)} aria-label={`${week.key}，${formatCollectionWeekRange(week)}，${count} 条`} onClick={() => onSelectWeek(week.key)} className={`flex min-h-11 min-w-24 flex-1 items-center gap-2 rounded-lg border px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selected ? 'border-primary bg-accent text-primary' : 'bg-card text-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>
             <span className="flex w-full items-center justify-between gap-2">
               <span className="text-sm font-semibold">W{week.index}</span>
               <span className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${selected ? 'bg-primary text-primary-foreground' : count > 0 ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground'}`}>{count}<span className="sr-only"> 条</span></span>
             </span>
-            <span className={`mt-1 text-xs tabular-nums ${selected ? 'text-primary/75' : 'text-muted-foreground'}`}>{formatCollectionWeekRange(week, true)}</span>
           </button>
         })}
-      </div>
-      {(counts.get(null) ?? 0) > 0 && <button type="button" aria-pressed={selectedWeekKey === null} onClick={() => onSelectWeek(null)} className={`flex h-16 shrink-0 items-center gap-2 rounded-md border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selectedWeekKey === null ? 'border-primary bg-accent text-primary' : 'bg-card text-muted-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>
+      {(counts.get(null) ?? 0) > 0 && <button type="button" aria-pressed={selectedWeekKey === null} onClick={() => onSelectWeek(null)} className={`flex min-h-11 min-w-32 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${selectedWeekKey === null ? 'border-primary bg-accent text-primary' : 'bg-card text-muted-foreground hover:border-primary/35 hover:bg-secondary/60'}`}>
         <Inbox className="size-4" /><span>未知日期</span><span>{counts.get(null)}</span>
       </button>}
+      </div>
       </>}
     </section>
   )
